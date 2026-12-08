@@ -1,3 +1,39 @@
+export const RESERVED_USERNAMES = new Set<string>([
+  // 1. Official & Staff
+  'admin', 'administrator', 'sysadmin',
+  'mod', 'moderator', 'moderators',
+  'staff', 'team', 'official',
+  'support', 'help', 'helpdesk', 'customer_support', 'care',
+  'security', 'safety', 'trust', 'trust_and_safety',
+  'owner', 'founder', 'ceo', 'dev', 'developer',
+  // 2. Brand & App Identity
+  'rvstrangers', 'rv_strangers', 'rvstranger',
+  'aitherjam', 'aitherjamstudio', 'aither_jam',
+  'cards', 'cardgame', 'dealer', 'host',
+  // 3. System, Bots & Automated Accounts
+  'system', 'root', 'superuser', 'null', 'undefined', 'anonymous', 'anon',
+  'bot', 'chatbot', 'automod', 'ai', 'assistant',
+  'guest', 'deleted', 'deleted_user', 'unknown',
+  'noreply', 'no_reply', 'mailer', 'postmaster', 'webmaster',
+  // 4. App Routes & Technical Collisions
+  'api', 'app', 'auth', 'login', 'logout', 'register', 'signup', 'signin',
+  'profile', 'profiles', 'user', 'users', 'account', 'settings',
+  'dashboard', 'home', 'store', 'shop', 'wallet', 'coins', 'diamonds',
+  'friends', 'chat', 'messages', 'inbox', 'notifications',
+  'matchmaking', 'lobby', 'room', 'rooms', 'game', 'play',
+  'privacy', 'terms', 'tos', 'eula', 'legal', 'about', 'contact', 'faq',
+  'all', 'everyone', 'here', 'channel', 'me', 'you',
+]);
+
+export const RESERVED_USERNAME_PREFIXES = ['admin_', 'mod_', 'rvstrangers_', 'guest_'];
+
+export function isReservedUsername(handle: string): boolean {
+  const clean = handle.trim().replace(/^@+/, '').toLowerCase();
+  if (!clean) return false;
+  if (RESERVED_USERNAMES.has(clean)) return true;
+  return RESERVED_USERNAME_PREFIXES.some((prefix) => clean.startsWith(prefix));
+}
+
 export const MATCHMAKING_LANGUAGES: string[] = [
   'English',
   'Hindi',

@@ -113,7 +113,9 @@ const DECK_ID_MAP: Record<string, string> = {
 };
 
 export const useGameStore = create<GameStore>((set, get) => ({
-  currentScreen: initialSession ? 'dashboard' : 'welcome',
+  currentScreen: initialSession
+    ? (initialSession.user.isGuest || hasCompletedProfile(initialSession.user) ? 'dashboard' : 'profile-setup')
+    : 'welcome',
   setScreen: (screen) => set({ currentScreen: screen }),
   isDarkMode: true,
   toggleTheme: () => set((state) => ({ isDarkMode: !state.isDarkMode })),
@@ -144,26 +146,32 @@ export const useGameStore = create<GameStore>((set, get) => ({
 
     const me = await api.getMe(currentToken);
     if (me && me.success) {
+      const syncedUser: AuthUser = {
+        id: me.user.id,
+        name: me.user.name,
+        email: me.user.email,
+        handle: me.user.handle,
+        avatar: me.user.avatar,
+        gender: me.user.gender,
+        bio: me.user.bio,
+        country: me.user.country,
+        language: me.user.language,
+        languages: Array.isArray(me.user.languages) ? me.user.languages : (me.user.language ? [me.user.language] : ['English']),
+        interests: Array.isArray(me.user.interests) ? me.user.interests : [],
+        isGuest: Boolean(me.user.isGuest),
+        createdAt: new Date().toISOString(),
+      };
+      try {
+        localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({ token: currentToken, user: syncedUser }));
+      } catch {}
+      const needsProfileSetup = !syncedUser.isGuest && !hasCompletedProfile(syncedUser);
       set({
-        currentUser: {
-          id: me.user.id,
-          name: me.user.name,
-          email: me.user.email,
-          handle: me.user.handle,
-          avatar: me.user.avatar,
-          gender: me.user.gender,
-          bio: me.user.bio,
-          country: me.user.country,
-          language: me.user.language,
-          languages: Array.isArray(me.user.languages) ? me.user.languages : (me.user.language ? [me.user.language] : ['English']),
-          interests: Array.isArray(me.user.interests) ? me.user.interests : [],
-          isGuest: Boolean(me.user.isGuest),
-          createdAt: new Date().toISOString(),
-        },
+        currentUser: syncedUser,
         coins: me.wallet.coins,
         diamonds: me.wallet.diamonds,
         isAuthenticated: !me.user.isGuest,
         isGuest: Boolean(me.user.isGuest),
+        ...(needsProfileSetup ? { currentScreen: 'profile-setup' as ScreenType } : {}),
       });
     }
   },
@@ -384,6 +392,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
       try {
         localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session));
       } catch {}
+      const profileExists = hasCompletedProfile(session.user);
       set({
         token: res.token,
         currentUser: session.user,
@@ -391,7 +400,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
         diamonds: res.wallet?.diamonds ?? 0,
         isAuthenticated: true,
         isGuest: false,
-        currentScreen: 'dashboard',
+        currentScreen: profileExists ? 'dashboard' : 'profile-setup',
       });
       get().showToast(`Welcome back, ${res.user.name}! 🌟`);
       return true;
@@ -430,6 +439,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
       try {
         localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session));
       } catch {}
+      const profileExists = hasCompletedProfile(session.user);
       set({
         token: res.token,
         currentUser: session.user,
@@ -437,7 +447,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
         diamonds: res.wallet?.diamonds ?? 0,
         isAuthenticated: true,
         isGuest: false,
-        currentScreen: 'dashboard',
+        currentScreen: profileExists ? 'dashboard' : 'profile-setup',
       });
       get().showToast('Account created successfully.');
       return true;

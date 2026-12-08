@@ -171,6 +171,42 @@ function parseJsonArray(raw: any, maxItems = 12): string[] {
   return [];
 }
 
+const RESERVED_USERNAMES = new Set<string>([
+  // 1. Official & Staff
+  'admin', 'administrator', 'sysadmin',
+  'mod', 'moderator', 'moderators',
+  'staff', 'team', 'official',
+  'support', 'help', 'helpdesk', 'customer_support', 'care',
+  'security', 'safety', 'trust', 'trust_and_safety',
+  'owner', 'founder', 'ceo', 'dev', 'developer',
+  // 2. Brand & App Identity
+  'rvstrangers', 'rv_strangers', 'rvstranger',
+  'aitherjam', 'aitherjamstudio', 'aither_jam',
+  'cards', 'cardgame', 'dealer', 'host',
+  // 3. System, Bots & Automated Accounts
+  'system', 'root', 'superuser', 'null', 'undefined', 'anonymous', 'anon',
+  'bot', 'chatbot', 'automod', 'ai', 'assistant',
+  'guest', 'deleted', 'deleted_user', 'unknown',
+  'noreply', 'no_reply', 'mailer', 'postmaster', 'webmaster',
+  // 4. App Routes & Technical Collisions
+  'api', 'app', 'auth', 'login', 'logout', 'register', 'signup', 'signin',
+  'profile', 'profiles', 'user', 'users', 'account', 'settings',
+  'dashboard', 'home', 'store', 'shop', 'wallet', 'coins', 'diamonds',
+  'friends', 'chat', 'messages', 'inbox', 'notifications',
+  'matchmaking', 'lobby', 'room', 'rooms', 'game', 'play',
+  'privacy', 'terms', 'tos', 'eula', 'legal', 'about', 'contact', 'faq',
+  'all', 'everyone', 'here', 'channel', 'me', 'you',
+]);
+
+const RESERVED_USERNAME_PREFIXES = ['admin_', 'mod_', 'rvstrangers_', 'guest_'];
+
+function isReservedUsername(handle: string): boolean {
+  const clean = handle.trim().replace(/^@+/, '').toLowerCase();
+  if (!clean) return false;
+  if (RESERVED_USERNAMES.has(clean)) return true;
+  return RESERVED_USERNAME_PREFIXES.some((prefix) => clean.startsWith(prefix));
+}
+
 function formatUserProfile(user: any) {
   const parsedLanguages = parseJsonArray(user.matchmaking_languages, 29);
   const fallbackLanguage = user.preferred_language || 'English';
@@ -1578,7 +1614,13 @@ export default {
           return errorResponse('Email, name, and a password of at least 8 characters are required.');
         }
 
-        const cleanHandle = handle ? handle.replace(/[^a-z0-9_]/gi, '').toLowerCase() : email.split('@')[0].toLowerCase().replace(/[^a-z0-9_]/g, '_');
+        let cleanHandle = handle ? handle.replace(/[^a-z0-9_]/gi, '').toLowerCase() : email.split('@')[0].toLowerCase().replace(/[^a-z0-9_]/g, '_');
+        if (handle && isReservedUsername(cleanHandle)) {
+          return errorResponse('That username is reserved. Please choose another.', 400);
+        }
+        if (!handle && isReservedUsername(cleanHandle)) {
+          cleanHandle = `${cleanHandle}_${crypto.randomUUID().slice(0, 4)}`;
+        }
 
         // Check uniqueness in D1
         const existing = await env.DB.prepare('SELECT id FROM profiles WHERE email = ? OR username = ?').bind(email.toLowerCase(), cleanHandle).first();
@@ -1727,6 +1769,9 @@ export default {
         if (!valid) {
           return jsonResponse({ success: true, valid: false, available: false });
         }
+        if (isReservedUsername(clean)) {
+          return jsonResponse({ success: true, valid: true, available: false, reserved: true });
+        }
         const existing = await env.DB.prepare(
           auth
             ? 'SELECT id FROM profiles WHERE LOWER(username) = ? AND id != ?'
@@ -1761,6 +1806,9 @@ export default {
         if (rawHandle !== null) {
           if (!/^[a-z0-9_]{3,25}$/.test(rawHandle)) {
             return errorResponse('Username must be 3-25 characters (letters, numbers, underscores).', 400);
+          }
+          if (isReservedUsername(rawHandle)) {
+            return errorResponse('That username is reserved. Please choose another.', 400);
           }
           const conflict = await env.DB.prepare(
             'SELECT id FROM profiles WHERE LOWER(username) = ? AND id != ?'

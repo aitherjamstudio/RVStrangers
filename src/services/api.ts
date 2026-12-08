@@ -280,7 +280,7 @@ class ApiService {
     }
   }
 
-  async checkUsername(username: string, token?: string | null): Promise<{ available: boolean; valid: boolean }> {
+  async checkUsername(username: string, token?: string | null): Promise<{ available: boolean; valid: boolean; reserved?: boolean }> {
     try {
       const res = await fetch(
         `${API_BASE_URL}/api/profile/check-username?username=${encodeURIComponent(username)}`,

@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useGameStore } from '../store/useGameStore';
 import { ProfileCard3D, SetupStage } from './ProfileCard3D';
 import { AVATAR_OPTIONS, AvatarCategory, DEFAULT_AVATAR_PATH, resolveAvatarUrl } from '../utils/avatars';
-import { COUNTRIES, MATCHMAKING_LANGUAGES } from '../utils/profileCatalogs';
+import { COUNTRIES, MATCHMAKING_LANGUAGES, isReservedUsername } from '../utils/profileCatalogs';
 import { api } from '../services/api';
 import {
   Sparkles,
@@ -130,6 +130,11 @@ export const ProfileSetupView: React.FC = () => {
       setUsernameError('Username must be 25 characters or fewer.');
       return;
     }
+    if (isReservedUsername(clean)) {
+      setUsernameStatus('invalid');
+      setUsernameError('This username is reserved and cannot be used.');
+      return;
+    }
 
     // Matches user's existing handle -> always available
     if (clean === (currentUser?.handle || '').replace(/^@+/, '').toLowerCase()) {
@@ -144,7 +149,10 @@ export const ProfileSetupView: React.FC = () => {
     checkTimerRef.current = window.setTimeout(async () => {
       const res = await api.checkUsername(clean, token);
       if (cancelled) return;
-      if (res.valid && res.available) {
+      if (res.reserved) {
+        setUsernameStatus('invalid');
+        setUsernameError('This username is reserved and cannot be used.');
+      } else if (res.valid && res.available) {
         setUsernameStatus('valid');
         setUsernameError('');
       } else if (res.valid) {
@@ -257,6 +265,12 @@ export const ProfileSetupView: React.FC = () => {
       setUsernameStatus('invalid');
       setUsernameError('Username must be 25 characters or fewer.');
       showToast('Username must be 25 characters or fewer.');
+      return;
+    }
+    if (isReservedUsername(cleanHandle)) {
+      setUsernameStatus('invalid');
+      setUsernameError('This username is reserved and cannot be used.');
+      showToast('That username is reserved. Please choose another.');
       return;
     }
     if (usernameStatus === 'checking') {
