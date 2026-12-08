@@ -52,7 +52,20 @@ export const TopNav: React.FC = () => {
           className="flex items-center gap-1.5 pl-2 pr-1.5 sm:pl-2.5 sm:pr-2 py-1 rounded-full bg-[#1C1540]/90 border border-white/15 text-xs sm:text-sm font-extrabold text-white hover:border-sky-300/60 transition-all shadow-md hover:scale-105 active:scale-95 shrink-0"
           title="Buy Diamonds"
         >
-          <span className="text-sm sm:text-base leading-none">💎</span>
+          <span className="relative inline-flex items-center justify-center">
+            <span className="absolute inset-0 rounded-full bg-sky-400/55 blur-[7px] animate-pulse pointer-events-none" />
+            <span className="relative text-sm sm:text-base leading-none drop-shadow-[0_0_7px_rgba(56,189,248,0.9)]">
+              💎
+            </span>
+            <svg
+              viewBox="0 0 24 24"
+              className="absolute -top-1 -right-1 w-2.5 h-2.5 text-sky-100 drop-shadow-[0_0_4px_rgba(255,255,255,0.95)] animate-pulse pointer-events-none"
+              fill="currentColor"
+              aria-hidden="true"
+            >
+              <path d="M12 1L14.5 9.5L23 12L14.5 14.5L12 23L9.5 14.5L1 12L9.5 9.5L12 1Z" />
+            </svg>
+          </span>
           <span className="font-comfortaa px-0.5">{diamonds.toLocaleString()}</span>
           <span className="w-4 h-4 sm:w-5 sm:h-5 rounded-full bg-gradient-to-b from-[#34E058] to-[#1EB83D] text-white font-black text-[11px] sm:text-xs flex items-center justify-center shadow-sm leading-none">
             +
