@@ -6,7 +6,7 @@ interface Coin3DProps {
   className?: string;
 }
 
-export const Coin3D: React.FC<Coin3DProps> = ({ className = 'w-5 h-5 sm:w-6 sm:h-6' }) => {
+export const Coin3D: React.FC<Coin3DProps> = ({ className = 'w-6 h-6 sm:w-7 sm:h-7' }) => {
   const mountRef = useRef<HTMLDivElement>(null);
   const [loaded, setLoaded] = useState(false);
 
@@ -18,45 +18,49 @@ export const Coin3D: React.FC<Coin3DProps> = ({ className = 'w-5 h-5 sm:w-6 sm:h
     const baseUrl = rawBase.endsWith('/') ? rawBase : `${rawBase}/`;
     const modelUrl = `${baseUrl}3D/models/coin.glb`;
 
-    let width = container.clientWidth || 24;
-    let height = container.clientHeight || 24;
+    let width = container.clientWidth || 28;
+    let height = container.clientHeight || 28;
 
     let renderer: THREE.WebGLRenderer;
     try {
       renderer = new THREE.WebGLRenderer({
         antialias: true,
         alpha: true,
-        powerPreference: 'default',
+        powerPreference: 'high-performance',
       });
     } catch {
       return;
     }
 
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    // Supersample the tiny icon canvas so the coin & RV emblem stay razor-sharp
+    const supersampleRatio = Math.min(Math.max(window.devicePixelRatio || 1, 2.5), 4);
+    renderer.setPixelRatio(supersampleRatio);
     renderer.setSize(width, height);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.2;
+    renderer.toneMappingExposure = 1.08;
+    renderer.domElement.style.width = '100%';
+    renderer.domElement.style.height = '100%';
     container.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(36, width / height, 0.1, 20);
-    camera.position.set(0, 0.08, 2.9);
+    const camera = new THREE.PerspectiveCamera(32, width / height, 0.1, 20);
+    camera.position.set(0, 0, 2.35);
     camera.lookAt(0, 0, 0);
 
-    // Warm metallic lighting for coin
-    const ambientLight = new THREE.AmbientLight(0xffffff, 1.8);
+    // Crisp studio lighting for gold rim & purple RV face
+    const ambientLight = new THREE.AmbientLight(0xffffff, 1.5);
     scene.add(ambientLight);
 
-    const hemiLight = new THREE.HemisphereLight(0xfff6d1, 0x7c3aed, 1.3);
+    const hemiLight = new THREE.HemisphereLight(0xfff6d1, 0x6d28d9, 1.1);
     scene.add(hemiLight);
 
-    const keyLight = new THREE.DirectionalLight(0xfff2c2, 3.0);
-    keyLight.position.set(1.5, 2.2, 2.5);
+    const keyLight = new THREE.DirectionalLight(0xfff5d6, 2.8);
+    keyLight.position.set(1.2, 1.8, 2.8);
     scene.add(keyLight);
 
-    const rimLight = new THREE.DirectionalLight(0xffb703, 2.2);
-    rimLight.position.set(-2.0, -1.0, -1.8);
+    const rimLight = new THREE.DirectionalLight(0xffc300, 1.8);
+    rimLight.position.set(-1.8, -0.8, -1.6);
     scene.add(rimLight);
 
     const pivot = new THREE.Group();
@@ -95,10 +99,28 @@ export const Coin3D: React.FC<Coin3DProps> = ({ className = 'w-5 h-5 sm:w-6 sm:h
         box.getCenter(center);
 
         const maxDim = Math.max(size.x, size.y, size.z) || 1;
-        const scale = 1.45 / maxDim;
+        const scale = 1.25 / maxDim;
 
         model.scale.setScalar(scale);
         model.position.set(-center.x * scale, -center.y * scale, -center.z * scale);
+
+        const maxAniso = renderer.capabilities.getMaxAnisotropy();
+        model.traverse((obj) => {
+          if ((obj as THREE.Mesh).isMesh) {
+            const mat = (obj as THREE.Mesh).material;
+            const mats = Array.isArray(mat) ? mat : [mat];
+            mats.forEach((m: any) => {
+              if (!m) return;
+              for (const key of ['map', 'roughnessMap', 'metalnessMap', 'normalMap', 'emissiveMap']) {
+                const tex = m[key];
+                if (tex && tex.isTexture) {
+                  tex.anisotropy = maxAniso;
+                  tex.needsUpdate = true;
+                }
+              }
+            });
+          }
+        });
 
         pivot.add(model);
         setLoaded(true);

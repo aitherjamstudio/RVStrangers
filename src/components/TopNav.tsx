@@ -36,10 +36,10 @@ export const TopNav: React.FC = () => {
         {/* Coin Wallet Pill */}
         <button 
           onClick={() => setScreen('store')}
-          className="flex items-center gap-1.5 pl-1.5 pr-1.5 sm:pl-2 sm:pr-2 py-1 rounded-full bg-[#1C1540]/90 border border-white/15 text-xs sm:text-sm font-extrabold text-white hover:border-amber-300/60 transition-all shadow-md hover:scale-105 active:scale-95 shrink-0"
+          className="flex items-center gap-1.5 pl-1 pr-1.5 sm:pl-1.5 sm:pr-2 py-0.5 sm:py-1 rounded-full bg-[#1C1540]/90 border border-white/15 text-xs sm:text-sm font-extrabold text-white hover:border-amber-300/60 transition-all shadow-md hover:scale-105 active:scale-95 shrink-0"
           title="Store & Coins"
         >
-          <Coin3D className="w-5 h-5 sm:w-6 sm:h-6" />
+          <Coin3D className="w-6 h-6 sm:w-7 sm:h-7" />
           <span className="font-comfortaa px-0.5">{coins.toLocaleString()}</span>
           <span className="w-4 h-4 sm:w-5 sm:h-5 rounded-full bg-gradient-to-b from-[#34E058] to-[#1EB83D] text-white font-black text-[11px] sm:text-xs flex items-center justify-center shadow-sm leading-none">
             +
