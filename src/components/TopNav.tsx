@@ -1,7 +1,7 @@
 import React from 'react';
 import { useGameStore } from '../store/useGameStore';
 import { resolveAvatarUrl } from '../utils/avatars';
-import { MessageSquare, Users, Bell } from 'lucide-react';
+import { MessageSquare, Bell } from 'lucide-react';
 import { Coin3D } from './Coin3D';
 
 export const TopNav: React.FC = () => {
@@ -75,16 +75,6 @@ export const TopNav: React.FC = () => {
             aria-label="Messages"
           >
             <MessageSquare className="w-4 h-4" />
-          </button>
-
-          {/* Friends Icon */}
-          <button 
-            onClick={() => setScreen('friends')}
-            className="relative w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-[#241C4F]/90 border border-white/15 flex items-center justify-center text-purple-100 hover:bg-[#31266A] hover:text-white transition-all shadow-md hover:scale-105 active:scale-95 shrink-0"
-            title="Friends"
-            aria-label="Friends"
-          >
-            <Users className="w-4 h-4" />
           </button>
 
           {/* Notifications Icon */}
