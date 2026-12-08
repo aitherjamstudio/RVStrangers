@@ -1711,7 +1711,7 @@ export default {
           ).bind(guestId)
         ]);
 
-        const token = await signJWT({ sub: guestId, username: handle, is_guest: true }, secret, 86400);
+        const token = await signJWT({ sub: guestId, username: handle, is_guest: true }, secret, 8 * 86400); // 8-day guest session
 
         return jsonResponse({
           success: true,
@@ -1741,6 +1741,18 @@ export default {
         const wallet: any = await env.DB.prepare('SELECT coins, diamonds FROM wallet_balances WHERE user_id = ?').bind(auth.sub).first() || { coins: 0, diamonds: 0 };
 
         const isGuestUser = Boolean(user.is_guest);
+
+        // Keep active guest accounts alive so 8-day cleanup only removes inactive guests
+        if (isGuestUser) {
+          const updatedIso = user.updated_at ? String(user.updated_at).replace(' ', 'T') + 'Z' : '';
+          const updatedMs = updatedIso ? Date.parse(updatedIso) : 0;
+          if (!updatedMs || Number.isNaN(updatedMs) || Date.now() - updatedMs > 24 * 60 * 60 * 1000) {
+            await env.DB.prepare("UPDATE profiles SET updated_at = datetime('now') WHERE id = ?")
+              .bind(auth.sub)
+              .run()
+              .catch(() => {});
+          }
+        }
 
         return jsonResponse({
           success: true,
@@ -2139,5 +2151,25 @@ export default {
         stack: err.stack,
       }, 500);
     }
+  },
+
+  async scheduled(_event: ScheduledEvent, env: Env, _ctx: ExecutionContext): Promise<void> {
+    // Delete guest profiles inactive for more than 8 days (batched to protect D1 free-tier write quotas)
+    await env.DB.prepare(`
+      DELETE FROM profiles
+      WHERE id IN (
+        SELECT id FROM profiles
+        WHERE is_guest = 1
+          AND datetime(updated_at) < datetime('now', '-8 days')
+          AND id NOT IN (SELECT reporter_id FROM user_reports)
+          AND id NOT IN (SELECT reported_user_id FROM user_reports)
+        LIMIT 500
+      )
+    `).run();
+
+    // Clean up expired OAuth exchange codes
+    await env.DB.prepare('DELETE FROM auth_exchange_codes WHERE expires_at < ?')
+      .bind(Date.now())
+      .run();
   }
 };
