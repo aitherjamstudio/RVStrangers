@@ -63,7 +63,12 @@ export const Coin3D: React.FC<Coin3DProps> = ({ className = 'w-5 h-5 sm:w-6 sm:h
     scene.add(pivot);
 
     let disposed = false;
-    let animId = 0;
+
+    const renderScene = () => {
+      if (!disposed) {
+        renderer.render(scene, camera);
+      }
+    };
 
     const loader = new GLTFLoader();
     loader.load(
@@ -96,6 +101,7 @@ export const Coin3D: React.FC<Coin3DProps> = ({ className = 'w-5 h-5 sm:w-6 sm:h
 
         pivot.add(model);
         setLoaded(true);
+        renderScene();
       },
       undefined,
       () => {
@@ -113,25 +119,14 @@ export const Coin3D: React.FC<Coin3DProps> = ({ className = 'w-5 h-5 sm:w-6 sm:h
           camera.aspect = width / height;
           camera.updateProjectionMatrix();
           renderer.setSize(width, height);
+          renderScene();
         }
       }
     });
     resizeObserver.observe(container);
 
-    let lastTime = performance.now();
-    const animate = (now: number) => {
-      if (disposed) return;
-      animId = requestAnimationFrame(animate);
-      const dt = Math.min((now - lastTime) / 1000, 0.1);
-      lastTime = now;
-      pivot.rotation.y += dt * 1.8;
-      renderer.render(scene, camera);
-    };
-    animId = requestAnimationFrame(animate);
-
     return () => {
       disposed = true;
-      cancelAnimationFrame(animId);
       resizeObserver.disconnect();
       pivot.traverse((obj) => {
         if ((obj as THREE.Mesh).isMesh) {

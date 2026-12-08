@@ -8,8 +8,8 @@ export const TopNav: React.FC = () => {
   const { setScreen, coins, diamonds, showToast, currentUser, isGuest, loginWithGoogle } = useGameStore();
 
   return (
-    <header className="sticky top-0 z-30 w-full bg-[#11031D]/90 backdrop-blur-xl border-b border-white/5 py-2.5 sm:py-3 flex items-center justify-between gap-2 select-none transition-all">
-      {/* Left: User Avatar (Profile Button, no Hi/Username text) */}
+    <header className="sticky top-0 z-30 w-full bg-transparent backdrop-blur-md py-2.5 sm:py-3 flex items-center justify-between gap-2 select-none transition-all">
+      {/* Left: User Avatar (Profile Button) */}
       <button 
         onClick={() => setScreen('friends')}
         className="flex items-center gap-2 cursor-pointer group focus:outline-none shrink-0"
@@ -20,9 +20,9 @@ export const TopNav: React.FC = () => {
           <img 
             src={resolveAvatarUrl(currentUser?.avatar)} 
             alt={currentUser?.name || "Player"} 
-            className="w-10 h-10 sm:w-11 sm:h-11 rounded-full object-cover bg-[#351057] p-0.5 border-2 border-accent shadow-md group-hover:scale-105 active:scale-95 transition-all"
+            className="w-11 h-11 sm:w-12 sm:h-12 rounded-full object-cover bg-[#2D509E] p-0.5 border-2 border-[#6EA8FF] shadow-[0_3px_12px_rgba(79,142,247,0.45)] group-hover:scale-105 active:scale-95 transition-all"
           />
-          <span className={`absolute bottom-0 right-0 w-3 h-3 ${isGuest ? 'bg-amber-400' : 'bg-emerald-500'} border-2 border-[#1A052B] rounded-full shadow`} />
+          <span className={`absolute bottom-0 right-0 w-3.5 h-3.5 ${isGuest ? 'bg-amber-400' : 'bg-[#22C55E]'} border-2 border-[#140724] rounded-full shadow`} />
         </div>
         {isGuest && (
           <span className="text-[9px] px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-300 border border-amber-400/40 font-bold hidden sm:inline">
@@ -36,23 +36,27 @@ export const TopNav: React.FC = () => {
         {/* Coin Wallet Pill */}
         <button 
           onClick={() => setScreen('store')}
-          className="flex items-center gap-1 sm:gap-1.5 pl-1.5 pr-2.5 sm:pl-2 sm:pr-3 py-1 sm:py-1 rounded-full bg-gradient-to-r from-amber-300 via-yellow-400 to-amber-400 border border-amber-200/80 text-xs sm:text-sm font-bold text-[#C026D3] hover:border-amber-100 transition-all shadow-sm hover:scale-105 active:scale-95 shrink-0"
+          className="flex items-center gap-1.5 pl-1.5 pr-1.5 sm:pl-2 sm:pr-2 py-1 rounded-full bg-[#1C1540]/90 border border-white/15 text-xs sm:text-sm font-extrabold text-white hover:border-amber-300/60 transition-all shadow-md hover:scale-105 active:scale-95 shrink-0"
           title="Store & Coins"
         >
           <Coin3D className="w-5 h-5 sm:w-6 sm:h-6" />
-          <span className="font-comfortaa">{coins.toLocaleString()}</span>
-          <span className="text-[#C026D3]/85 font-bold text-xs sm:text-sm leading-none">+</span>
+          <span className="font-comfortaa px-0.5">{coins.toLocaleString()}</span>
+          <span className="w-4 h-4 sm:w-5 sm:h-5 rounded-full bg-gradient-to-b from-[#34E058] to-[#1EB83D] text-white font-black text-[11px] sm:text-xs flex items-center justify-center shadow-sm leading-none">
+            +
+          </span>
         </button>
 
         {/* Diamond Wallet Pill */}
         <button 
           onClick={() => setScreen('store')}
-          className="flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-full bg-[#181F42] border border-sky-400/40 text-xs sm:text-sm font-bold text-sky-300 hover:border-sky-400 transition-all shadow-sm hover:scale-105 active:scale-95 shrink-0"
+          className="flex items-center gap-1.5 pl-2 pr-1.5 sm:pl-2.5 sm:pr-2 py-1 rounded-full bg-[#1C1540]/90 border border-white/15 text-xs sm:text-sm font-extrabold text-white hover:border-sky-300/60 transition-all shadow-md hover:scale-105 active:scale-95 shrink-0"
           title="Buy Diamonds"
         >
-          <span className="text-xs sm:text-sm">💎</span>
-          <span className="font-comfortaa">{diamonds.toLocaleString()}</span>
-          <span className="text-sky-400/80 font-normal text-xs sm:text-sm leading-none">+</span>
+          <span className="text-sm sm:text-base leading-none">💎</span>
+          <span className="font-comfortaa px-0.5">{diamonds.toLocaleString()}</span>
+          <span className="w-4 h-4 sm:w-5 sm:h-5 rounded-full bg-gradient-to-b from-[#34E058] to-[#1EB83D] text-white font-black text-[11px] sm:text-xs flex items-center justify-center shadow-sm leading-none">
+            +
+          </span>
         </button>
 
         {/* Action Badges Group */}
@@ -66,7 +70,7 @@ export const TopNav: React.FC = () => {
               }
               setScreen('friends');
             }}
-            className="relative w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-purple-200 hover:bg-white/10 hover:text-white transition-all hover:scale-105 active:scale-95 shrink-0"
+            className="relative w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-[#241C4F]/90 border border-white/15 flex items-center justify-center text-purple-100 hover:bg-[#31266A] hover:text-white transition-all shadow-md hover:scale-105 active:scale-95 shrink-0"
             title="Messages"
             aria-label="Messages"
           >
@@ -76,7 +80,7 @@ export const TopNav: React.FC = () => {
           {/* Friends Icon */}
           <button 
             onClick={() => setScreen('friends')}
-            className="relative w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-purple-200 hover:bg-white/10 hover:text-white transition-all hover:scale-105 active:scale-95 shrink-0"
+            className="relative w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-[#241C4F]/90 border border-white/15 flex items-center justify-center text-purple-100 hover:bg-[#31266A] hover:text-white transition-all shadow-md hover:scale-105 active:scale-95 shrink-0"
             title="Friends"
             aria-label="Friends"
           >
@@ -92,11 +96,11 @@ export const TopNav: React.FC = () => {
               }
               showToast('No new notifications.');
             }}
-            className="relative w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-purple-200 hover:bg-white/10 hover:text-white transition-all hover:scale-105 active:scale-95 shrink-0"
+            className="relative w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-[#241C4F]/90 border border-white/15 flex items-center justify-center text-amber-400 hover:bg-[#31266A] hover:text-amber-300 transition-all shadow-md hover:scale-105 active:scale-95 shrink-0"
             title="Notifications"
             aria-label="Notifications"
           >
-            <Bell className="w-4 h-4" />
+            <Bell className="w-4 h-4 fill-amber-400/90" />
           </button>
         </div>
       </div>
