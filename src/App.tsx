@@ -10,6 +10,7 @@ import { MyCardsView } from './components/MyCardsView';
 import { MatchmakingModal } from './components/MatchmakingModal';
 import { StoreView } from './components/StoreView';
 import { BottomNav } from './components/BottomNav';
+import { GameBackground } from './components/GameBackground';
 
 export const App: React.FC = () => {
   const { currentScreen, toastMessage, initSessionFromD1 } = useGameStore();
@@ -22,13 +23,8 @@ export const App: React.FC = () => {
 
   return (
     <div className={`min-h-[100dvh] ${currentScreen === 'profile-setup' ? 'bg-[#07000E]' : 'bg-[#11031D]'} text-white flex flex-col items-center font-comfortaa relative selection:bg-accent selection:text-white`}>
-      {/* Background Ambient Radial Glows */}
-      {!isFullBleedAuth && (
-        <>
-          <div className="fixed top-0 left-1/4 w-96 h-96 rounded-full bg-accent/10 blur-[120px] pointer-events-none" />
-          <div className="fixed bottom-0 right-1/4 w-96 h-96 rounded-full bg-primary/15 blur-[120px] pointer-events-none" />
-        </>
-      )}
+      {/* Game Ambient Background (excluded from login & profile setup) */}
+      {!isFullBleedAuth && <GameBackground />}
 
       {/* Main Responsive Wrapper (Full-bleed on welcome & profile-setup; responsive max-width elsewhere) */}
       <div

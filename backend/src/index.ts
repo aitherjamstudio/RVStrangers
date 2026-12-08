@@ -226,6 +226,28 @@ function formatUserProfile(user: any) {
   };
 }
 
+const REGISTERED_STARTER_COINS = 50;
+
+function createRegisteredWalletStatements(db: D1Database, userId: string): D1PreparedStatement[] {
+  return [
+    db.prepare(
+      'INSERT INTO wallet_balances (user_id, coins, diamonds) VALUES (?, ?, 0)'
+    ).bind(userId, REGISTERED_STARTER_COINS),
+    db.prepare(
+      'INSERT INTO wallet_transactions (id, user_id, currency, amount_change, balance_after, tx_type, idempotency_key, metadata) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+    ).bind(
+      crypto.randomUUID(),
+      userId,
+      'COINS',
+      REGISTERED_STARTER_COINS,
+      REGISTERED_STARTER_COINS,
+      'STARTER_BONUS',
+      `starter_bonus_${userId}`,
+      JSON.stringify({ reason: 'First-time registration bonus' })
+    ),
+  ];
+}
+
 // Helper: Securely find or create profile in D1 and issue session JWT
 async function createOrGetGoogleUserSession(googleUser: any, env: Env, secret: string): Promise<UserSessionResult> {
   const googleId = googleUser.sub;
@@ -243,14 +265,12 @@ async function createOrGetGoogleUserSession(googleUser: any, env: Env, secret: s
   const finalAvatar = user?.avatar_url || avatarUrl || `https://api.dicebear.com/7.x/bottts/svg?seed=${handle}`;
 
   if (!user) {
-    // Atomic creation: profile + starter wallet in D1
+    // Atomic creation: profile + starter wallet + starter bonus transaction in D1
     await env.DB.batch([
       env.DB.prepare(
         'INSERT INTO profiles (id, google_id, email, username, display_name, avatar_url, is_guest) VALUES (?, ?, ?, ?, ?, ?, 0)'
       ).bind(userId, googleId, userEmail || null, handle, displayName, finalAvatar),
-      env.DB.prepare(
-        'INSERT INTO wallet_balances (user_id, coins, diamonds) VALUES (?, 0, 0)'
-      ).bind(userId),
+      ...createRegisteredWalletStatements(env.DB, userId),
     ]);
 
     user = {
@@ -1632,14 +1652,12 @@ export default {
         const passHash = await hashPassword(password);
         const avatar = `https://api.dicebear.com/7.x/bottts/svg?seed=${cleanHandle}`;
 
-        // Atomic D1 creation
+        // Atomic D1 creation: profile + starter wallet + starter bonus transaction
         await env.DB.batch([
           env.DB.prepare(
             'INSERT INTO profiles (id, email, password_hash, username, display_name, avatar_url, is_guest) VALUES (?, ?, ?, ?, ?, ?, 0)'
           ).bind(userId, email.toLowerCase(), passHash, cleanHandle, name.trim(), avatar),
-          env.DB.prepare(
-            'INSERT INTO wallet_balances (user_id, coins, diamonds) VALUES (?, 0, 0)'
-          ).bind(userId),
+          ...createRegisteredWalletStatements(env.DB, userId),
         ]);
 
         const token = await signJWT({ sub: userId, username: cleanHandle, is_guest: false }, secret);
@@ -1656,7 +1674,7 @@ export default {
             isGuest: false,
           },
           wallet: {
-            coins: 0,
+            coins: REGISTERED_STARTER_COINS,
             diamonds: 0,
           }
         });
