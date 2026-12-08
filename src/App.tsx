@@ -18,20 +18,22 @@ export const App: React.FC = () => {
     initSessionFromD1();
   }, []);
 
+  const isFullBleedAuth = currentScreen === 'welcome' || currentScreen === 'profile-setup';
+
   return (
     <div className={`min-h-[100dvh] ${currentScreen === 'profile-setup' ? 'bg-[#07000E]' : 'bg-[#11031D]'} text-white flex flex-col items-center font-comfortaa relative selection:bg-accent selection:text-white`}>
       {/* Background Ambient Radial Glows */}
-      {currentScreen !== 'profile-setup' && (
+      {!isFullBleedAuth && (
         <>
           <div className="fixed top-0 left-1/4 w-96 h-96 rounded-full bg-accent/10 blur-[120px] pointer-events-none" />
           <div className="fixed bottom-0 right-1/4 w-96 h-96 rounded-full bg-primary/15 blur-[120px] pointer-events-none" />
         </>
       )}
 
-      {/* Main Responsive Wrapper (Full-bleed on profile-setup; responsive max-width elsewhere) */}
+      {/* Main Responsive Wrapper (Full-bleed on welcome & profile-setup; responsive max-width elsewhere) */}
       <div
         className={
-          currentScreen === 'profile-setup'
+          isFullBleedAuth
             ? 'w-full min-h-[100dvh] flex flex-col relative z-10'
             : 'w-full max-w-md sm:max-w-3xl lg:max-w-5xl xl:max-w-6xl min-h-screen flex flex-col px-3.5 sm:px-6 lg:px-8 relative z-10 transition-all duration-300'
         }

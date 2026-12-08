@@ -34,10 +34,14 @@ export const WelcomeAuthView: React.FC = () => {
   };
 
   return (
-    <div className="w-full h-[100dvh] max-h-[100dvh] overflow-hidden flex flex-col items-center justify-center p-0 sm:p-4 select-none font-comfortaa">
+    <div className="w-full h-[100dvh] max-h-[100dvh] overflow-y-auto md:overflow-hidden flex flex-col items-center justify-center p-0 sm:p-4 select-none font-comfortaa">
       
-      {/* Mobile Card Frame Container (Fixed layout, fits viewport with zero scrolling) */}
-      <div className="relative w-full max-w-[430px] h-full sm:h-auto sm:max-h-[min(820px,94vh)] bg-gradient-to-b from-[#130222] via-[#0D011A] to-[#07000E] rounded-none sm:rounded-[40px] overflow-hidden flex flex-col justify-between items-center px-5 sm:px-6 py-4 sm:py-6 shadow-2xl border-0 sm:border sm:border-purple-800/30">
+      {/* Responsive Card Frame Container (Fits phone full-screen & desktop centered without scrolling) */}
+      <div
+        className={`relative w-full h-full sm:h-auto sm:max-h-[min(820px,94dvh)] bg-gradient-to-b from-[#130222] via-[#0D011A] to-[#07000E] rounded-none sm:rounded-[40px] overflow-hidden flex flex-col justify-between items-center px-5 sm:px-8 py-4 sm:py-6 shadow-2xl border-0 sm:border sm:border-purple-800/30 ${
+          authMode === 'welcome' ? 'max-w-[430px] md:max-w-[780px]' : 'max-w-[430px] sm:max-w-[460px]'
+        }`}
+      >
 
         {/* Top-Left Ambient Aurora Glow Wave */}
         <div className="absolute -top-16 -left-16 w-80 h-80 rounded-full bg-gradient-to-br from-[#FF2E93]/40 via-[#8A2BE2]/20 to-transparent blur-[75px] pointer-events-none" />
@@ -60,13 +64,11 @@ export const WelcomeAuthView: React.FC = () => {
         {/* WELCOME SCREEN DISPLAY                                   */}
         {/* ======================================================== */}
         {authMode === 'welcome' && (
-          <div className="w-full flex-1 flex flex-col justify-between items-center z-10 py-1 overflow-hidden">
+          <div className="w-full flex-1 flex flex-col justify-between items-center md:grid md:grid-cols-[0.95fr_1.15fr] md:gap-8 md:items-center z-10 py-1 md:py-3 overflow-hidden">
             
-            {/* Center Branding & Feature Highlights */}
-            <div className="w-full flex flex-col items-center my-auto">
-              
-              {/* Central 3D Deck Box Hero (Direct radiant glow, comfortably framed inside canvas) */}
-              <div className="relative w-40 h-48 sm:w-48 sm:h-56 flex items-center justify-center -mt-1 mb-1 shrink-0">
+            {/* Left / Top: Central 3D Deck Box Hero */}
+            <div className="w-full flex flex-col items-center justify-center my-auto md:my-0">
+              <div className="relative w-[clamp(140px,22dvh,200px)] h-[clamp(160px,25dvh,232px)] md:w-56 md:h-64 flex items-center justify-center -mt-1 mb-1 md:mb-0 shrink-0">
                 {/* Layer 1: Core Intense Neon Glow directly behind the 3D Box */}
                 <div className="absolute inset-4 rounded-full bg-gradient-to-tr from-[#FF2E93] via-[#D946EF] to-[#8B5CF6] blur-2xl opacity-90 animate-pulse pointer-events-none" />
                 
@@ -80,9 +82,12 @@ export const WelcomeAuthView: React.FC = () => {
                 {/* 3D Interactive Card Deck Box */}
                 <DeckBox3D className="relative z-10 w-full h-full" />
               </div>
+            </div>
 
+            {/* Right / Bottom: Branding, Feature Highlights & Action Buttons */}
+            <div className="w-full flex flex-col items-center justify-between md:justify-center gap-3 md:gap-5 shrink-0">
               {/* Title & Tagline */}
-              <div className="text-center mt-1 sm:mt-2">
+              <div className="text-center">
                 <h1 className="text-2xl sm:text-3xl font-black italic tracking-tight">
                   <span className="text-white drop-shadow-[0_2px_10px_rgba(255,255,255,0.2)]">RV</span>
                   <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#FF3EA5] via-[#F43F9E] to-[#E026D8] drop-shadow-[0_0_20px_rgba(244,63,158,0.6)]">Strangers</span>
@@ -102,11 +107,11 @@ export const WelcomeAuthView: React.FC = () => {
               </div>
 
               {/* 3 Feature Pillars */}
-              <div className="flex items-center justify-between w-full max-w-[320px] px-2 mt-3 sm:mt-4 mb-1 shrink-0">
+              <div className="flex items-center justify-between w-full max-w-[320px] px-2 shrink-0">
                 
                 {/* Pillar 1: Meet New People */}
                 <div className="flex flex-col items-center flex-1">
-                  <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-white/[0.04] border border-white/10 flex items-center justify-center shadow-inner">
+                  <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-2xl bg-white/[0.04] border border-white/10 flex items-center justify-center shadow-inner">
                     <svg className="w-4 h-4 sm:w-5 sm:h-5 text-purple-200" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
                       <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
                       <circle cx="9" cy="7" r="4" />
@@ -124,7 +129,7 @@ export const WelcomeAuthView: React.FC = () => {
 
                 {/* Pillar 2: Play Card Games */}
                 <div className="flex flex-col items-center flex-1">
-                  <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-white/[0.04] border border-white/10 flex items-center justify-center shadow-inner">
+                  <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-2xl bg-white/[0.04] border border-white/10 flex items-center justify-center shadow-inner">
                     <svg className="w-4 h-4 sm:w-5 sm:h-5 text-purple-200" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
                       <rect x="3" y="5" width="13" height="15" rx="2" transform="rotate(-6 3 5)" />
                       <rect x="8" y="3" width="13" height="15" rx="2" transform="rotate(6 8 3)" />
@@ -141,7 +146,7 @@ export const WelcomeAuthView: React.FC = () => {
 
                 {/* Pillar 3: Chat & Connect */}
                 <div className="flex flex-col items-center flex-1">
-                  <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-white/[0.04] border border-white/10 flex items-center justify-center shadow-inner">
+                  <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-2xl bg-white/[0.04] border border-white/10 flex items-center justify-center shadow-inner">
                     <svg className="w-4 h-4 sm:w-5 sm:h-5 text-purple-200" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
                       <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
                       <circle cx="8" cy="10" r="0.8" fill="currentColor" stroke="none" />
@@ -156,10 +161,8 @@ export const WelcomeAuthView: React.FC = () => {
 
               </div>
 
-            </div>
-
-            {/* Bottom Action Buttons (Clean Mobile App Style) */}
-            <div className="w-full max-w-[360px] space-y-2.5 sm:space-y-3 z-20 pb-1 sm:pb-2 shrink-0">
+              {/* Bottom Action Buttons (Clean Mobile App Style) */}
+              <div className="w-full max-w-[360px] space-y-2.5 sm:space-y-3 z-20 pb-1 shrink-0">
               
               {/* 1. Continue to Login */}
               <button
@@ -197,6 +200,7 @@ export const WelcomeAuthView: React.FC = () => {
                 </div>
               </button>
 
+            </div>
             </div>
 
           </div>

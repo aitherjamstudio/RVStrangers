@@ -314,7 +314,7 @@ export const ProfileSetupView: React.FC = () => {
       {/* ======================================================== */}
       {/* TOP HEADER                                               */}
       {/* ======================================================== */}
-      <header className="w-full max-w-[380px] flex flex-col items-center text-center z-20 shrink-0 relative">
+      <header className="w-full max-w-[380px] md:max-w-[740px] flex flex-col items-center text-center z-20 shrink-0 relative">
         {/* Subtle top-right Skip button during personalization */}
         {stage === 'card_flipped' && (
           <button
@@ -379,9 +379,9 @@ export const ProfileSetupView: React.FC = () => {
       {/* CENTER STAGE: 3D UNBOXING OR ORNATE IDENTITY CARD        */}
       {/* ======================================================== */}
       <div
-        className={`relative w-full max-w-[390px] flex flex-col items-center ${
+        className={`relative w-full max-w-[390px] md:max-w-[760px] flex flex-col items-center ${
           stage === 'card_flipped'
-            ? 'justify-start py-1'
+            ? 'justify-start py-0.5'
             : 'flex-1 justify-center my-auto min-h-0'
         }`}
       >
@@ -413,7 +413,7 @@ export const ProfileSetupView: React.FC = () => {
           <form
             id="profile-identity-form"
             onSubmit={handleSaveProfile}
-            className="w-full max-w-[380px] relative rounded-[30px] bg-[#1a052b] border-[1.5px] border-[#FF2E93]/80 shadow-[0_0_38px_rgba(217,70,239,0.42),inset_0_0_24px_rgba(255,46,147,0.14)] px-4 pt-4 pb-4 sm:px-5 sm:pt-4 sm:pb-5 flex flex-col justify-between animate-fade-in z-20 shrink-0"
+            className="w-full max-w-[380px] md:max-w-[740px] relative rounded-[30px] bg-[#1a052b] border-[1.5px] border-[#FF2E93]/80 shadow-[0_0_38px_rgba(217,70,239,0.42),inset_0_0_24px_rgba(255,46,147,0.14)] px-4 pt-3.5 pb-3.5 sm:px-5 sm:pt-4 sm:pb-4 md:px-7 md:py-5 flex flex-col justify-between animate-fade-in z-20 shrink-0"
           >
             {/* Inner subtle beveled crystal frame */}
             <div className="absolute inset-[5px] rounded-[22px] border border-purple-300/15 pointer-events-none" />
@@ -457,33 +457,33 @@ export const ProfileSetupView: React.FC = () => {
               </svg>
             </div>
 
-            {/* Circular Avatar Portal with Pencil Edit Button */}
-            <div className="relative flex justify-center mt-1 mb-3 z-20">
-              <button
-                type="button"
-                onClick={() => setIsAvatarPickerOpen(true)}
-                className="relative group focus:outline-none"
-                aria-label="Choose avatar"
-              >
-                <div className="w-[74px] h-[74px] sm:w-[84px] sm:h-[84px] rounded-full p-[2.5px] bg-gradient-to-tr from-[#FF2E93] via-[#E879F9] to-[#8B5CF6] shadow-[0_0_24px_rgba(255,46,147,0.75)] group-hover:scale-105 transition-transform">
-                  <div className="w-full h-full rounded-full overflow-hidden bg-[#130322]">
-                    <img
-                      src={resolveAvatarUrl(selectedAvatar)}
-                      alt="Selected Avatar"
-                      className="w-full h-full object-cover"
-                    />
+            {/* Responsive Card Body: 1-col on phone, 2-col on md+ computer */}
+            <div className="flex flex-col space-y-2 sm:space-y-2.5 md:grid md:grid-cols-[225px_1fr] md:gap-x-6 md:gap-y-2.5 md:space-y-0 md:items-start relative z-20">
+              {/* Circular Avatar Portal with Pencil Edit Button */}
+              <div className="relative flex justify-center mt-0.5 mb-1 md:my-0 md:pt-2 md:col-start-1 md:row-start-1 z-20">
+                <button
+                  type="button"
+                  onClick={() => setIsAvatarPickerOpen(true)}
+                  className="relative group focus:outline-none"
+                  aria-label="Choose avatar"
+                >
+                  <div className="w-[68px] h-[68px] sm:w-[76px] sm:h-[76px] md:w-24 md:h-24 rounded-full p-[2.5px] bg-gradient-to-tr from-[#FF2E93] via-[#E879F9] to-[#8B5CF6] shadow-[0_0_24px_rgba(255,46,147,0.75)] group-hover:scale-105 transition-transform">
+                    <div className="w-full h-full rounded-full overflow-hidden bg-[#130322]">
+                      <img
+                        src={resolveAvatarUrl(selectedAvatar)}
+                        alt="Selected Avatar"
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
                   </div>
-                </div>
-                <span className="absolute -bottom-0.5 -right-0.5 w-6 h-6 rounded-full bg-[#3A105C] border border-[#FF2E93]/90 flex items-center justify-center shadow-[0_0_10px_rgba(255,46,147,0.7)] group-hover:bg-[#FF2E93] transition-colors">
-                  <Pencil className="w-3 h-3 text-white" />
-                </span>
-              </button>
-            </div>
+                  <span className="absolute -bottom-0.5 -right-0.5 w-6 h-6 rounded-full bg-[#3A105C] border border-[#FF2E93]/90 flex items-center justify-center shadow-[0_0_10px_rgba(255,46,147,0.7)] group-hover:bg-[#FF2E93] transition-colors">
+                    <Pencil className="w-3 h-3 text-white" />
+                  </span>
+                </button>
+              </div>
 
-            {/* Form Fields Stack */}
-            <div className="space-y-2.5 sm:space-y-3 relative z-20">
               {/* Row 1: Nickname + Gender */}
-              <div className="grid grid-cols-[1.45fr_1fr] gap-2 sm:gap-2.5">
+              <div className="grid grid-cols-[1.45fr_1fr] gap-2 sm:gap-2.5 md:col-start-2 md:row-start-1">
                 {/* Nickname */}
                 <div
                   className={`flex items-center gap-2 rounded-xl bg-[#130322]/70 border px-3 py-2 transition-colors ${
@@ -566,7 +566,7 @@ export const ProfileSetupView: React.FC = () => {
               </div>
 
               {/* Row 2: Username */}
-              <div>
+              <div className="md:col-start-2 md:row-start-2">
                 <div
                   className={`flex items-center gap-2 rounded-xl bg-[#130322]/70 border px-3 py-2 transition-colors ${
                     usernameStatus === 'taken' || usernameStatus === 'invalid'
@@ -616,7 +616,7 @@ export const ProfileSetupView: React.FC = () => {
               </div>
 
               {/* Row 3: Bio */}
-              <div className="relative flex items-start gap-2 rounded-xl bg-[#130322]/70 border border-pink-400/25 focus-within:border-[#FF2E93] px-3 py-2 transition-colors">
+              <div className="relative flex items-start gap-2 rounded-xl bg-[#130322]/70 border border-pink-400/25 focus-within:border-[#FF2E93] px-3 py-2 transition-colors md:col-start-1 md:row-start-2 md:row-span-2 md:h-full">
                 <Quote className="w-3.5 h-3.5 text-pink-300/90 shrink-0 mt-0.5" />
                 <div className="flex-1 min-w-0">
                   <span className="block text-[9.5px] text-purple-300/70 leading-none mb-0.5">Bio</span>
@@ -636,7 +636,7 @@ export const ProfileSetupView: React.FC = () => {
               </div>
 
               {/* Row 4: Country + Matchmaking Languages */}
-              <div className="grid grid-cols-2 gap-2 sm:gap-2.5">
+              <div className="grid grid-cols-2 gap-2 sm:gap-2.5 md:col-start-2 md:row-start-3">
                 {/* Searchable Country Dropdown Trigger */}
                 <button
                   type="button"
@@ -689,7 +689,7 @@ export const ProfileSetupView: React.FC = () => {
               </div>
 
               {/* Row 5: Interests (up to 6) */}
-              <div className="pt-1">
+              <div className="pt-0.5 md:col-start-2 md:row-start-4">
                 <div className="flex items-center gap-1.5 mb-2 px-0.5">
                   <Tag className="w-3 h-3 text-pink-300/90" />
                   <span className="text-[11.5px] font-bold text-white">Interests</span>
