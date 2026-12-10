@@ -1,12 +1,14 @@
 import React from 'react';
 import { useGameStore } from '../store/useGameStore';
 import { resolveAvatarUrl } from '../utils/avatars';
-import { MessageSquare, Bell } from 'lucide-react';
+import { Bell } from 'lucide-react';
 import { Coin3D } from './Coin3D';
 import { DiamondIcon } from './DiamondIcon';
 
 export const TopNav: React.FC = () => {
   const { setScreen, coins, diamonds, showToast, currentUser, isGuest, loginWithGoogle } = useGameStore();
+  const rawBase = import.meta.env.BASE_URL || './';
+  const baseUrl = rawBase.endsWith('/') ? rawBase : `${rawBase}/`;
 
   return (
     <header className="sticky top-0 z-30 w-full bg-transparent backdrop-blur-md py-2.5 sm:py-3 flex items-center justify-between gap-2 select-none transition-all">
@@ -75,7 +77,12 @@ export const TopNav: React.FC = () => {
             title="Messages"
             aria-label="Messages"
           >
-            <MessageSquare className="w-4 h-4" />
+            <img
+              src={`${baseUrl}app/message.webp`}
+              alt="Messages"
+              className="w-5 h-5 object-contain select-none"
+              draggable={false}
+            />
           </button>
 
           {/* Notifications Icon */}
