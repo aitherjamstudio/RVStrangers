@@ -1,5 +1,6 @@
 import React from 'react';
 import { useGameStore } from '../store/useGameStore';
+import { DiamondIcon } from './DiamondIcon';
 import { Sun, Moon, MessageSquare, Users } from 'lucide-react';
 
 export const Navbar: React.FC = () => {
@@ -103,7 +104,7 @@ export const Navbar: React.FC = () => {
           onClick={() => setScreen('store')}
           className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#181F42] border border-diamond/40 text-xs font-bold text-diamond cursor-pointer hover:border-diamond transition-all shadow-sm"
         >
-          <span>💎</span>
+          <DiamondIcon className="w-4 h-4" />
           <span>{diamonds.toLocaleString()}</span>
           <span className="text-diamond/70 font-normal">+</span>
         </div>

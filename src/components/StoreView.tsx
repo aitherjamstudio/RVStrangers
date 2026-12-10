@@ -1,6 +1,7 @@
 import React from 'react';
 import { useGameStore } from '../store/useGameStore';
 import { ArrowLeft, Video, ShieldAlert } from 'lucide-react';
+import { DiamondIcon } from './DiamondIcon';
 
 export const StoreView: React.FC = () => {
   const { 
@@ -108,7 +109,7 @@ export const StoreView: React.FC = () => {
               <span>🪙</span> {coins.toLocaleString()}
             </span>
             <span className="text-sm sm:text-lg font-bold text-diamond flex items-center gap-1.5">
-              <span>💎</span> {diamonds.toLocaleString()}
+              <DiamondIcon className="w-5 h-5" glow /> {diamonds.toLocaleString()}
             </span>
           </div>
         </div>
@@ -125,7 +126,7 @@ export const StoreView: React.FC = () => {
       {/* Buy Diamonds (In-App Purchase Tier Matrix from Blueprint) */}
       <div className="space-y-3">
         <h3 className="text-xs sm:text-sm font-bold text-diamond uppercase tracking-wider flex items-center gap-1.5">
-          <span>💎</span> In-App Purchases (Diamonds)
+          <DiamondIcon className="w-4 h-4" /> In-App Purchases (Diamonds)
         </h3>
 
         <div className="grid grid-cols-3 gap-2.5 sm:gap-4">
@@ -136,7 +137,7 @@ export const StoreView: React.FC = () => {
               isDarkMode ? 'bg-[#230C39]/80 border-diamond/30' : 'bg-white border-primary/10 shadow-sm'
             }`}
           >
-            <span className="text-2xl sm:text-3xl">💎</span>
+            <DiamondIcon className="w-8 h-8 sm:w-9 sm:h-9 mx-auto" glow />
             <div className="text-xs sm:text-sm font-bold text-white mt-1">10 Pack</div>
             <div className="text-[9px] sm:text-[10px] text-diamond">Handful</div>
             <div className="mt-2 py-1 sm:py-1.5 rounded-xl bg-diamond/20 text-diamond text-xs sm:text-sm font-bold">
@@ -154,7 +155,7 @@ export const StoreView: React.FC = () => {
             <span className="absolute -top-2 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-full bg-accent text-[8px] sm:text-[9px] font-bold text-white uppercase tracking-wider">
               POPULAR
             </span>
-            <span className="text-2xl sm:text-3xl">💎</span>
+            <DiamondIcon className="w-8 h-8 sm:w-9 sm:h-9 mx-auto" glow />
             <div className="text-xs sm:text-sm font-bold text-white mt-1">60 Pack</div>
             <div className="text-[9px] sm:text-[10px] text-diamond">+20% Bonus</div>
             <div className="mt-2 py-1 sm:py-1.5 rounded-xl bg-diamond text-[#1A052B] text-xs sm:text-sm font-bold shadow-md">
@@ -169,7 +170,7 @@ export const StoreView: React.FC = () => {
               isDarkMode ? 'bg-[#230C39]/80 border-diamond/30' : 'bg-white border-primary/10 shadow-sm'
             }`}
           >
-            <span className="text-2xl sm:text-3xl">💎</span>
+            <DiamondIcon className="w-8 h-8 sm:w-9 sm:h-9 mx-auto" glow />
             <div className="text-xs sm:text-sm font-bold text-white mt-1">150 Pack</div>
             <div className="text-[9px] sm:text-[10px] text-diamond">+50% Bonus</div>
             <div className="mt-2 py-1 sm:py-1.5 rounded-xl bg-diamond/20 text-diamond text-xs sm:text-sm font-bold">
@@ -192,7 +193,7 @@ export const StoreView: React.FC = () => {
               <div>
                 <h5 className="text-xs sm:text-sm font-bold text-white">Self Discovery</h5>
                 <p className="text-[10px] sm:text-xs text-purple-300">40 introspective questions</p>
-                <span className="text-[10px] sm:text-xs text-gold font-bold">💎 20 Diamonds</span>
+                <span className="text-[10px] sm:text-xs text-gold font-bold inline-flex items-center gap-1"><DiamondIcon className="w-3.5 h-3.5" /> 20 Diamonds</span>
               </div>
             </div>
             <button
@@ -209,7 +210,7 @@ export const StoreView: React.FC = () => {
               <div>
                 <h5 className="text-xs sm:text-sm font-bold text-white">Couples Talk</h5>
                 <p className="text-[10px] sm:text-xs text-purple-300">50 romantic questions</p>
-                <span className="text-[10px] sm:text-xs text-gold font-bold">💎 25 Diamonds</span>
+                <span className="text-[10px] sm:text-xs text-gold font-bold inline-flex items-center gap-1"><DiamondIcon className="w-3.5 h-3.5" /> 25 Diamonds</span>
               </div>
             </div>
             <button
