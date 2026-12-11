@@ -1,18 +1,75 @@
 import React, { useState, useEffect } from 'react';
 import { useGameStore } from '../store/useGameStore';
 import { api } from '../services/api';
+import { DeckBox3D } from './DeckBox3D';
 import { 
   Globe, 
   Users, 
   ChevronRight, 
   QrCode, 
   X, 
-  Lock 
+  Lock,
+  Shuffle,
+  Play
 } from 'lucide-react';
+
+interface SpotlightDeck {
+  id: string;
+  title: string;
+  badge: string;
+  description: string;
+  cardCount: number;
+  plays: string;
+}
+
+const SPOTLIGHT_DECKS: SpotlightDeck[] = [
+  {
+    id: 'deck_deep',
+    title: 'Deep Conversations',
+    badge: '🔥 Top Played',
+    description: 'Thought-provoking prompts on values, dreams, and meaningful reflections.',
+    cardCount: 30,
+    plays: '128K plays',
+  },
+  {
+    id: 'deck_relationships',
+    title: 'Relationships',
+    badge: '💖 Popular',
+    description: 'Honest questions about connection, trust, and closeness.',
+    cardCount: 35,
+    plays: '98K plays',
+  },
+  {
+    id: 'deck_mind',
+    title: 'Mind & Psychology',
+    badge: '✨ Recommended',
+    description: 'Explore habits, mindset shifts, and how people think.',
+    cardCount: 28,
+    plays: '76K plays',
+  },
+  {
+    id: 'deck_friends',
+    title: 'Friends & Fun',
+    badge: '🎉 Party Pick',
+    description: 'Lighthearted icebreakers and laugh-out-loud stories for any group.',
+    cardCount: 40,
+    plays: '62K plays',
+  },
+  {
+    id: 'deck_what_if',
+    title: 'What If? Scenarios',
+    badge: '❓ Trending',
+    description: 'Imaginative dilemmas and wild hypotheticals to spark debate.',
+    cardCount: 32,
+    plays: '54K plays',
+  },
+];
 
 export const DashboardView: React.FC = () => {
   const { 
     setScreen, 
+    setSelectedDeckTitle,
+    loadDeckCards,
     showToast,
     isGuest,
     loginWithGoogle,
@@ -20,6 +77,8 @@ export const DashboardView: React.FC = () => {
   } = useGameStore();
 
   const [friends, setFriends] = useState<any[]>([]);
+  const [spotlightDecks, setSpotlightDecks] = useState<SpotlightDeck[]>(SPOTLIGHT_DECKS);
+  const [deckIndex, setDeckIndex] = useState(() => Math.floor(Math.random() * SPOTLIGHT_DECKS.length));
 
   useEffect(() => {
     if (token) {
@@ -31,7 +90,41 @@ export const DashboardView: React.FC = () => {
     } else {
       setFriends([]);
     }
+
+    api.getDecks().then((res) => {
+      if (res && res.success && Array.isArray(res.decks) && res.decks.length > 0) {
+        const mapped: SpotlightDeck[] = res.decks.map((d: any) => ({
+          id: d.id,
+          title: d.title,
+          badge: d.access_type === 'PREMIUM' ? '👑 Premium' : '✨ Featured',
+          description: d.description || 'Engaging conversation prompts and questions.',
+          cardCount: d.card_count || 30,
+          plays: `${Math.max(1, Math.round((d.plays_count || 1200) / 1000))}K plays`,
+        }));
+        setSpotlightDecks(mapped);
+        setDeckIndex(Math.floor(Math.random() * mapped.length));
+      }
+    });
   }, [token]);
+
+  const activeDeck = spotlightDecks[deckIndex % spotlightDecks.length] || SPOTLIGHT_DECKS[0];
+
+  const handlePlaySpotlightDeck = async () => {
+    setSelectedDeckTitle(activeDeck.title);
+    await loadDeckCards(activeDeck.id || activeDeck.title);
+    setScreen('game');
+    showToast(`Loaded Deck: ${activeDeck.title}`);
+  };
+
+  const handleShuffleDeck = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (spotlightDecks.length <= 1) return;
+    setDeckIndex((prev) => {
+      let next = Math.floor(Math.random() * spotlightDecks.length);
+      if (next === prev) next = (prev + 1) % spotlightDecks.length;
+      return next;
+    });
+  };
 
   const [showLocalModal, setShowLocalModal] = useState(false);
   const [localModalTab, setLocalModalTab] = useState<'join' | 'create'>('join');
@@ -201,7 +294,7 @@ export const DashboardView: React.FC = () => {
       </div>
 
       {/* ======================================================== */}
-      {/* 3. CARD DECKS (Top Played, Premium, Recommended)         */}
+      {/* 3. CARD DECKS (Single 3D Spotlight Display Area)         */}
       {/* ======================================================== */}
       <div className="shrink-0 space-y-2 pb-1">
         <div className="flex items-center justify-between">
@@ -217,82 +310,49 @@ export const DashboardView: React.FC = () => {
           </button>
         </div>
 
-        <div className="grid grid-cols-3 gap-2.5 sm:gap-4">
-          {/* 1. Top Played */}
-          <div
-            onClick={() => setScreen('store')}
-            className="group relative h-[clamp(132px,21dvh,188px)] rounded-2xl p-1.5 cursor-pointer bg-gradient-to-b from-[#4F359A] to-[#2F1D6B] border-[3px] border-[#9E88F6]/80 hover:border-white/80 shadow-[inset_0_2px_0_rgba(255,255,255,0.28),0_7px_0_#1C1047,0_12px_20px_rgba(10,4,28,0.55)] hover:-translate-y-0.5 active:translate-y-1 active:shadow-[0_3px_0_#1C1047] transition-all flex flex-col"
-          >
-            <span className="absolute -top-2 -right-1.5 z-20 text-xl sm:text-2xl drop-shadow-[0_2px_6px_rgba(251,146,60,0.75)]">
-              🔥
-            </span>
-            <div className="w-full h-full rounded-xl border border-white/20 bg-white/[0.04] p-1.5 flex flex-col items-center justify-between text-center">
-              <div className="flex-1 flex items-center justify-center relative w-full group-hover:scale-105 transition-transform">
-                <div className="w-8 h-11 sm:w-10 sm:h-14 -rotate-[15deg] translate-x-2 rounded-md bg-gradient-to-b from-sky-400 to-blue-600 border-2 border-white shadow flex items-center justify-center text-amber-200 text-xs">
-                  ♠
-                </div>
-                <div className="relative z-10 w-9 h-12 sm:w-11 sm:h-[60px] -translate-y-0.5 rounded-md bg-gradient-to-b from-amber-300 to-orange-500 border-2 border-white shadow-md flex items-center justify-center text-white text-sm font-black">
-                  ★
-                </div>
-                <div className="w-8 h-11 sm:w-10 sm:h-14 rotate-[15deg] -translate-x-2 rounded-md bg-gradient-to-b from-emerald-400 to-green-600 border-2 border-white shadow flex items-center justify-center text-rose-500 text-xs">
-                  ♥
-                </div>
-              </div>
-              <h4 className="text-[11px] sm:text-xs font-extrabold text-white leading-tight pb-0.5">
-                Top Played
-              </h4>
-            </div>
+        <div
+          onClick={handlePlaySpotlightDeck}
+          className="group relative h-[clamp(138px,22dvh,188px)] rounded-[24px] p-2.5 sm:p-3.5 cursor-pointer bg-gradient-to-br from-[#3B2378] via-[#281658] to-[#1A0E3D] border-[3px] border-[#9E88F6]/75 hover:border-white/75 shadow-[inset_0_2px_0_rgba(255,255,255,0.28),0_7px_0_#150B38,0_14px_24px_rgba(10,4,28,0.6)] hover:-translate-y-0.5 active:translate-y-1 active:shadow-[0_3px_0_#150B38] transition-all flex items-center gap-3 sm:gap-5 overflow-hidden"
+        >
+          {/* Left: 3D Card Deck Box */}
+          <div className="w-24 sm:w-32 h-full shrink-0 rounded-2xl bg-[#13082E]/65 border border-white/15 flex items-center justify-center overflow-hidden shadow-inner">
+            <DeckBox3D className="w-full h-full" autoRotate interactive={false} />
           </div>
 
-          {/* 2. Premium */}
-          <div
-            onClick={() => setScreen('store')}
-            className="group relative h-[clamp(132px,21dvh,188px)] rounded-2xl p-1.5 cursor-pointer bg-gradient-to-b from-[#3A2D5C] to-[#20183A] border-[3px] border-[#E7C666] hover:border-[#FDE68A] shadow-[inset_0_2px_0_rgba(255,245,190,0.35),0_7px_0_#9A7624,0_12px_20px_rgba(10,4,28,0.55)] hover:-translate-y-0.5 active:translate-y-1 active:shadow-[0_3px_0_#9A7624] transition-all flex flex-col"
-          >
-            <span className="absolute -top-2.5 -right-1.5 z-20 text-xl sm:text-2xl rotate-[14deg] drop-shadow-[0_2px_6px_rgba(250,204,21,0.75)]">
-              👑
-            </span>
-            <div className="w-full h-full rounded-xl border border-[#E7C666]/45 bg-black/15 p-1.5 flex flex-col items-center justify-between text-center">
-              <div className="flex-1 flex items-center justify-center relative w-full group-hover:scale-105 transition-transform">
-                <div className="w-8 h-11 sm:w-10 sm:h-14 -rotate-[15deg] translate-x-2 rounded-md bg-gradient-to-b from-[#2A223D] to-[#130E21] border-2 border-[#E7C666] shadow flex items-center justify-center text-[#E7C666] text-[10px]">
-                  ●
-                </div>
-                <div className="relative z-10 w-9 h-12 sm:w-11 sm:h-[60px] -translate-y-0.5 rounded-md bg-gradient-to-b from-[#33274D] to-[#161026] border-2 border-[#F3D77D] shadow-md flex items-center justify-center text-[#F3D77D] text-sm">
-                  👑
-                </div>
-                <div className="w-8 h-11 sm:w-10 sm:h-14 rotate-[15deg] -translate-x-2 rounded-md bg-gradient-to-b from-[#2A223D] to-[#130E21] border-2 border-[#E7C666] shadow flex items-center justify-center text-[#E7C666] text-xs">
-                  ♠
-                </div>
-              </div>
-              <h4 className="text-[11px] sm:text-xs font-extrabold text-amber-100 leading-tight pb-0.5">
-                Premium
-              </h4>
+          {/* Right: Random Deck Info */}
+          <div className="flex-1 min-w-0 h-full flex flex-col justify-between py-0.5 text-left">
+            <div className="flex items-center justify-between gap-2">
+              <span className="px-2.5 py-0.5 rounded-full bg-white/10 border border-white/20 text-[10px] sm:text-xs font-extrabold text-amber-200 truncate">
+                {activeDeck.badge}
+              </span>
+              <button
+                type="button"
+                onClick={handleShuffleDeck}
+                className="w-7 h-7 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 flex items-center justify-center text-purple-100 transition-all shrink-0"
+                title="Show another random deck"
+                aria-label="Show another random deck"
+              >
+                <Shuffle className="w-3.5 h-3.5" />
+              </button>
             </div>
-          </div>
 
-          {/* 3. Recommended */}
-          <div
-            onClick={() => setScreen('store')}
-            className="group relative h-[clamp(132px,21dvh,188px)] rounded-2xl p-1.5 cursor-pointer bg-gradient-to-b from-[#225280] to-[#123154] border-[3px] border-[#5AC8FA]/85 hover:border-sky-200 shadow-[inset_0_2px_0_rgba(255,255,255,0.28),0_7px_0_#0A203B,0_12px_20px_rgba(10,4,28,0.55)] hover:-translate-y-0.5 active:translate-y-1 active:shadow-[0_3px_0_#0A203B] transition-all flex flex-col"
-          >
-            <span className="absolute -top-2 -right-1.5 z-20 text-xl sm:text-2xl drop-shadow-[0_2px_6px_rgba(250,204,21,0.75)]">
-              ✨
-            </span>
-            <div className="w-full h-full rounded-xl border border-white/20 bg-white/[0.04] p-1.5 flex flex-col items-center justify-between text-center">
-              <div className="flex-1 flex items-center justify-center relative w-full group-hover:scale-105 transition-transform">
-                <div className="w-8 h-11 sm:w-10 sm:h-14 -rotate-[15deg] translate-x-2 rounded-md bg-gradient-to-b from-purple-400 to-indigo-600 border-2 border-white shadow flex items-center justify-center text-sky-100 text-[10px]">
-                  ✦
-                </div>
-                <div className="relative z-10 w-9 h-12 sm:w-11 sm:h-[60px] -translate-y-0.5 rounded-md bg-gradient-to-b from-pink-400 to-fuchsia-600 border-2 border-white shadow-md flex items-center justify-center text-yellow-200 text-sm">
-                  ✦
-                </div>
-                <div className="w-8 h-11 sm:w-10 sm:h-14 rotate-[15deg] -translate-x-2 rounded-md bg-gradient-to-b from-cyan-400 to-teal-500 border-2 border-white shadow flex items-center justify-center text-yellow-100 text-[10px]">
-                  ✦
-                </div>
-              </div>
-              <h4 className="text-[11px] sm:text-xs font-extrabold text-white leading-tight pb-0.5">
-                Recommended
+            <div className="min-w-0">
+              <h4 className="text-sm sm:text-lg font-black text-white leading-tight truncate">
+                {activeDeck.title}
               </h4>
+              <p className="text-[11px] sm:text-xs text-purple-100/80 line-clamp-2 mt-0.5 leading-snug">
+                {activeDeck.description}
+              </p>
+            </div>
+
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[10px] sm:text-xs font-bold text-purple-200/85 truncate">
+                {activeDeck.cardCount} cards • {activeDeck.plays}
+              </span>
+              <span className="px-3 py-1 rounded-xl bg-gradient-to-b from-[#34E058] to-[#1EB83D] border border-white/30 text-white font-extrabold text-[11px] sm:text-xs shadow-[0_2px_0_#14822B] inline-flex items-center gap-1 shrink-0">
+                <Play className="w-3 h-3 fill-white" />
+                Play
+              </span>
             </div>
           </div>
         </div>

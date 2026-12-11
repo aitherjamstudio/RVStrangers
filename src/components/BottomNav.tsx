@@ -15,7 +15,7 @@ export const BottomNav: React.FC = () => {
     },
     {
       id: 'my-cards' as const,
-      label: 'My Cards',
+      label: 'Cards',
       beforeIcon: `${baseUrl}app/card_before.webp`,
       afterIcon: `${baseUrl}app/card_after.webp`,
     },
