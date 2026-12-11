@@ -5,8 +5,6 @@ import {
   Globe, 
   Users, 
   ChevronRight, 
-  Crown, 
-  Sparkles, 
   QrCode, 
   X, 
   Lock 
@@ -15,8 +13,6 @@ import {
 export const DashboardView: React.FC = () => {
   const { 
     setScreen, 
-    setSelectedDeckTitle, 
-    loadDeckCards,
     showToast,
     isGuest,
     loginWithGoogle,
@@ -54,23 +50,16 @@ export const DashboardView: React.FC = () => {
     showToast('Local room hosting and joining will be enabled when real-time room support is connected.');
   };
 
-  const handlePlayDeck = async (deckTitle: string, deckId?: string) => {
-    setSelectedDeckTitle(deckTitle);
-    await loadDeckCards(deckId || deckTitle);
-    setScreen('game');
-    showToast(`Loaded Deck: ${deckTitle}`);
-  };
-
   return (
-    <div className="w-full space-y-5 sm:space-y-6 pb-28 pt-2 sm:pt-4 select-none font-comfortaa">
+    <div className="w-full h-[calc(100dvh-8.25rem)] sm:h-[calc(100dvh-9.25rem)] flex flex-col justify-between gap-2.5 sm:gap-4 pt-1 sm:pt-2 pb-1 select-none font-comfortaa overflow-hidden">
       {/* ======================================================== */}
       {/* 1. HERO GAME MODE CARDS (Play Online vs Play Local)      */}
       {/* ======================================================== */}
-      <div className="grid grid-cols-2 gap-3.5 sm:gap-5">
+      <div className="grid grid-cols-2 gap-3 sm:gap-5 flex-1 min-h-0 max-h-[255px]">
         {/* Play Online Card */}
         <div
           onClick={handlePlayOnline}
-          className="group relative overflow-hidden rounded-[28px] p-3.5 sm:p-5 bg-gradient-to-b from-[#A342F8] via-[#8B2CE8] to-[#711FD3] border-[4px] border-[#DFADFF]/85 cursor-pointer shadow-[inset_0_3px_0_rgba(255,255,255,0.4),inset_0_-4px_0_rgba(45,8,92,0.45),0_10px_0_#52129E,0_18px_32px_rgba(24,5,54,0.72)] hover:-translate-y-0.5 active:translate-y-1.5 active:shadow-[inset_0_3px_0_rgba(255,255,255,0.35),0_4px_0_#52129E] transition-all min-h-[205px] sm:min-h-[245px] flex flex-col items-center justify-between text-center"
+          className="group relative overflow-hidden rounded-[26px] p-3 sm:p-5 bg-gradient-to-b from-[#A342F8] via-[#8B2CE8] to-[#711FD3] border-[4px] border-[#DFADFF]/85 cursor-pointer shadow-[inset_0_3px_0_rgba(255,255,255,0.4),inset_0_-4px_0_rgba(45,8,92,0.45),0_9px_0_#52129E,0_16px_28px_rgba(24,5,54,0.72)] hover:-translate-y-0.5 active:translate-y-1.5 active:shadow-[inset_0_3px_0_rgba(255,255,255,0.35),0_4px_0_#52129E] transition-all h-full flex flex-col items-center justify-between text-center"
         >
           {/* Top glossy shine */}
           <div className="absolute inset-x-3 top-1 h-5 rounded-full bg-white/15 blur-[2px] pointer-events-none" />
@@ -126,7 +115,7 @@ export const DashboardView: React.FC = () => {
         {/* Play Local Card */}
         <div
           onClick={handleOpenLocalModal}
-          className="group relative overflow-hidden rounded-[28px] p-3.5 sm:p-5 bg-gradient-to-b from-[#FF966E] via-[#FF734F] to-[#F15434] border-[4px] border-[#FFCBB5]/90 cursor-pointer shadow-[inset_0_3px_0_rgba(255,255,255,0.4),inset_0_-4px_0_rgba(130,28,12,0.35),0_10px_0_#B8341B,0_18px_32px_rgba(68,14,10,0.65)] hover:-translate-y-0.5 active:translate-y-1.5 active:shadow-[inset_0_3px_0_rgba(255,255,255,0.35),0_4px_0_#B8341B] transition-all min-h-[205px] sm:min-h-[245px] flex flex-col items-center justify-between text-center"
+          className="group relative overflow-hidden rounded-[26px] p-3 sm:p-5 bg-gradient-to-b from-[#FF966E] via-[#FF734F] to-[#F15434] border-[4px] border-[#FFCBB5]/90 cursor-pointer shadow-[inset_0_3px_0_rgba(255,255,255,0.4),inset_0_-4px_0_rgba(130,28,12,0.35),0_9px_0_#B8341B,0_16px_28px_rgba(68,14,10,0.65)] hover:-translate-y-0.5 active:translate-y-1.5 active:shadow-[inset_0_3px_0_rgba(255,255,255,0.35),0_4px_0_#B8341B] transition-all h-full flex flex-col items-center justify-between text-center"
         >
           {/* Top glossy shine */}
           <div className="absolute inset-x-3 top-1 h-5 rounded-full bg-white/15 blur-[2px] pointer-events-none" />
@@ -175,13 +164,13 @@ export const DashboardView: React.FC = () => {
       {/* ======================================================== */}
       {/* 2. FRIENDS BANNER                                        */}
       {/* ======================================================== */}
-      <div className="space-y-2.5">
+      <div className="shrink-0">
         <div
           onClick={() => setScreen('friends')}
-          className="relative overflow-hidden rounded-2xl px-3.5 py-3 sm:px-5 sm:py-3.5 bg-gradient-to-r from-[#1DA89E] via-[#4663B8] to-[#6B43C9] border-[3px] border-white/35 shadow-[inset_0_2px_0_rgba(255,255,255,0.3),0_7px_0_#2D1C66,0_14px_26px_rgba(17,5,40,0.55)] flex items-center justify-between gap-3 cursor-pointer hover:-translate-y-0.5 active:translate-y-1 active:shadow-[0_3px_0_#2D1C66] transition-all"
+          className="relative overflow-hidden rounded-2xl px-3.5 py-2.5 sm:px-5 sm:py-3 bg-gradient-to-r from-[#1DA89E] via-[#4663B8] to-[#6B43C9] border-[3px] border-white/35 shadow-[inset_0_2px_0_rgba(255,255,255,0.3),0_6px_0_#2D1C66,0_12px_22px_rgba(17,5,40,0.55)] flex items-center justify-between gap-3 cursor-pointer hover:-translate-y-0.5 active:translate-y-1 active:shadow-[0_3px_0_#2D1C66] transition-all"
         >
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-white/15 border border-white/25 flex items-center justify-center shrink-0 shadow-inner text-xl sm:text-2xl">
+            <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-white/15 border border-white/25 flex items-center justify-center shrink-0 shadow-inner text-lg sm:text-xl">
               👥
             </div>
             <div className="min-w-0">
@@ -209,37 +198,15 @@ export const DashboardView: React.FC = () => {
             + Add
           </button>
         </div>
-
-        {friends.length > 0 && (
-          <div className="flex items-center gap-3.5 sm:gap-5 overflow-x-auto pt-1 pb-1 no-scrollbar">
-            {friends.map((f: any) => (
-              <div 
-                key={f.id}
-                onClick={() => setScreen('friends')}
-                className="flex flex-col items-center flex-shrink-0 cursor-pointer group"
-              >
-                <div className="relative mb-1">
-                  <img 
-                    src={f.avatar} 
-                    alt={f.name}
-                    className="w-11 h-11 sm:w-13 sm:h-13 rounded-full bg-[#320E54] border-2 border-emerald-400 shadow-md group-hover:scale-105 transition-transform"
-                  />
-                  <span className="absolute bottom-0 right-0 w-3 h-3 bg-emerald-400 border-2 border-[#1A052B] rounded-full" />
-                </div>
-                <span className="text-[11px] sm:text-xs font-bold text-gray-100">{f.name}</span>
-              </div>
-            ))}
-          </div>
-        )}
       </div>
 
       {/* ======================================================== */}
-      {/* 3. TOP PLAYED CARDS                                      */}
+      {/* 3. CARD DECKS (Top Played, Premium, Recommended)         */}
       {/* ======================================================== */}
-      <div className="space-y-2.5 sm:space-y-3">
+      <div className="shrink-0 space-y-2 pb-1">
         <div className="flex items-center justify-between">
           <h3 className="text-sm sm:text-base font-extrabold tracking-tight text-white drop-shadow-sm">
-            Top Played Cards
+            Card Decks
           </h3>
           <button 
             onClick={() => setScreen('store')}
@@ -250,126 +217,83 @@ export const DashboardView: React.FC = () => {
           </button>
         </div>
 
-        <div className="grid grid-cols-3 sm:grid-cols-4 gap-2.5 sm:gap-4">
-          {[
-            { title: 'Deep Conversations', emoji: '🪙', plays: '128K', glow: 'from-amber-400/25 to-yellow-500/5', badge: 'text-amber-300' },
-            { title: 'Relationships', emoji: '❤️', plays: '98K', glow: 'from-rose-500/25 to-pink-500/5', badge: 'text-rose-300' },
-            { title: 'Mind & Psychology', emoji: '✨', plays: '76K', glow: 'from-yellow-300/25 to-amber-500/5', badge: 'text-yellow-200' },
-            { title: 'Friends & Fun', emoji: '🎉', plays: '62K', glow: 'from-violet-400/25 to-purple-500/5', badge: 'text-purple-200', desktopOnly: true },
-          ].map((deck) => (
-            <div
-              key={deck.title}
-              onClick={() => handlePlayDeck(deck.title)}
-              className={`${deck.desktopOnly ? 'hidden sm:flex' : 'flex'} group relative aspect-[3/4] rounded-2xl p-1.5 cursor-pointer bg-gradient-to-b from-[#2E276E] to-[#1A1545] border-[3px] border-[#8D87EC]/65 hover:border-white/75 shadow-[inset_0_2px_0_rgba(255,255,255,0.22),0_8px_0_#0D0A29,0_14px_24px_rgba(10,4,28,0.6)] hover:-translate-y-1 active:translate-y-1 active:shadow-[0_3px_0_#0D0A29] transition-all flex-col`}
-            >
-              <div className={`w-full h-full rounded-xl border border-white/20 bg-gradient-to-b ${deck.glow} p-2 flex flex-col items-center justify-between text-center`}>
-                <span className="text-[9px] sm:text-[10px] font-bold text-purple-200/80">
-                  ▶ {deck.plays}
-                </span>
-                <span className="text-4xl sm:text-5xl drop-shadow-[0_4px_10px_rgba(0,0,0,0.45)] group-hover:scale-110 transition-transform">
-                  {deck.emoji}
-                </span>
-                <h4 className={`text-[10px] sm:text-xs font-extrabold leading-tight ${deck.badge}`}>
-                  {deck.title}
-                </h4>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* ======================================================== */}
-      {/* 4. PREMIUM CARDS (With Gold Crown Badges)                */}
-      {/* ======================================================== */}
-      <div className="space-y-2.5 sm:space-y-3">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-1.5">
-            <Crown className="w-4 h-4 text-amber-400 fill-amber-400" />
-            <h3 className="text-xs sm:text-sm font-extrabold tracking-tight text-white">Premium Cards</h3>
-          </div>
-          <button 
+        <div className="grid grid-cols-3 gap-2.5 sm:gap-4">
+          {/* 1. Top Played */}
+          <div
             onClick={() => setScreen('store')}
-            className="text-[11px] sm:text-xs font-bold text-purple-200 hover:text-white flex items-center gap-0.5"
+            className="group relative h-[126px] sm:h-[164px] rounded-2xl p-1.5 cursor-pointer bg-gradient-to-b from-[#4F359A] to-[#2F1D6B] border-[3px] border-[#9E88F6]/80 hover:border-white/80 shadow-[inset_0_2px_0_rgba(255,255,255,0.28),0_7px_0_#1C1047,0_12px_20px_rgba(10,4,28,0.55)] hover:-translate-y-0.5 active:translate-y-1 active:shadow-[0_3px_0_#1C1047] transition-all flex flex-col"
           >
-            <span>See All</span>
-            <ChevronRight className="w-3.5 h-3.5" />
-          </button>
-        </div>
-
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3.5">
-          {[
-            { title: 'Self Discovery', icon: '🧗' },
-            { title: 'Emotional Wellness', icon: '🪷' },
-            { title: 'Couples Talk', icon: '💑' },
-            { title: 'Life Goals', icon: '🚩' },
-          ].map((item) => (
-            <div
-              key={item.title}
-              onClick={() => setScreen('store')}
-              className="relative h-32 sm:h-40 rounded-2xl overflow-hidden p-3 flex flex-col justify-between cursor-pointer bg-gradient-to-b from-[#351863] to-[#1A0A35] border-2 border-amber-400/40 hover:border-amber-300 shadow-[0_5px_0_#110524] text-center hover:-translate-y-1 transition-all"
-            >
-              <div className="mx-auto px-2 py-0.5 rounded-full bg-amber-400/20 border border-amber-400/40 text-[9px] sm:text-[10px] font-bold text-amber-300 flex items-center gap-1">
-                <span>👑</span>
-                <span>Premium</span>
+            <span className="absolute -top-2 -right-1.5 z-20 text-xl sm:text-2xl drop-shadow-[0_2px_6px_rgba(251,146,60,0.75)]">
+              🔥
+            </span>
+            <div className="w-full h-full rounded-xl border border-white/20 bg-white/[0.04] p-1.5 flex flex-col items-center justify-between text-center">
+              <div className="flex-1 flex items-center justify-center relative w-full group-hover:scale-105 transition-transform">
+                <div className="w-7 h-10 sm:w-9 sm:h-12 -rotate-[15deg] translate-x-2 rounded-md bg-gradient-to-b from-sky-400 to-blue-600 border-2 border-white shadow flex items-center justify-center text-amber-200 text-xs">
+                  ♠
+                </div>
+                <div className="relative z-10 w-8 h-11 sm:w-10 sm:h-14 -translate-y-0.5 rounded-md bg-gradient-to-b from-amber-300 to-orange-500 border-2 border-white shadow-md flex items-center justify-center text-white text-xs font-black">
+                  ★
+                </div>
+                <div className="w-7 h-10 sm:w-9 sm:h-12 rotate-[15deg] -translate-x-2 rounded-md bg-gradient-to-b from-emerald-400 to-green-600 border-2 border-white shadow flex items-center justify-center text-rose-500 text-xs">
+                  ♥
+                </div>
               </div>
-              <div className="text-center my-auto">
-                <span className="text-3xl">{item.icon}</span>
-              </div>
-              <h5 className="text-[11px] sm:text-xs font-extrabold text-white leading-tight">{item.title}</h5>
+              <h4 className="text-[11px] sm:text-xs font-extrabold text-white leading-tight pb-0.5">
+                Top Played
+              </h4>
             </div>
-          ))}
-        </div>
-      </div>
-
-      {/* ======================================================== */}
-      {/* 5. RECENTLY ADDED (4 Cards)                              */}
-      {/* ======================================================== */}
-      <div className="space-y-2.5 sm:space-y-3">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-1.5">
-            <Sparkles className="w-4 h-4 text-purple-300" />
-            <h3 className="text-xs sm:text-sm font-extrabold tracking-tight text-white">Recently Added</h3>
           </div>
-          <button 
+
+          {/* 2. Premium */}
+          <div
             onClick={() => setScreen('store')}
-            className="text-[11px] sm:text-xs font-bold text-purple-200 hover:text-white flex items-center gap-0.5"
+            className="group relative h-[126px] sm:h-[164px] rounded-2xl p-1.5 cursor-pointer bg-gradient-to-b from-[#3A2D5C] to-[#20183A] border-[3px] border-[#E7C666] hover:border-[#FDE68A] shadow-[inset_0_2px_0_rgba(255,245,190,0.35),0_7px_0_#9A7624,0_12px_20px_rgba(10,4,28,0.55)] hover:-translate-y-0.5 active:translate-y-1 active:shadow-[0_3px_0_#9A7624] transition-all flex flex-col"
           >
-            <span>See All</span>
-            <ChevronRight className="w-3.5 h-3.5" />
-          </button>
-        </div>
-
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3.5">
-          <div 
-            onClick={() => handlePlayDeck('Work & Life Balance')}
-            className="p-3 rounded-2xl bg-[#143033]/85 border border-teal-400/35 hover:border-teal-300 flex flex-col items-center justify-center text-center cursor-pointer transition-all h-20 sm:h-24 hover:-translate-y-0.5 shadow-md"
-          >
-            <span className="text-2xl mb-1">🌿</span>
-            <span className="text-[10px] sm:text-xs font-bold text-teal-100 leading-tight">Work &amp; Life Balance</span>
+            <span className="absolute -top-2.5 -right-1.5 z-20 text-xl sm:text-2xl rotate-[14deg] drop-shadow-[0_2px_6px_rgba(250,204,21,0.75)]">
+              👑
+            </span>
+            <div className="w-full h-full rounded-xl border border-[#E7C666]/45 bg-black/15 p-1.5 flex flex-col items-center justify-between text-center">
+              <div className="flex-1 flex items-center justify-center relative w-full group-hover:scale-105 transition-transform">
+                <div className="w-7 h-10 sm:w-9 sm:h-12 -rotate-[15deg] translate-x-2 rounded-md bg-gradient-to-b from-[#2A223D] to-[#130E21] border-2 border-[#E7C666] shadow flex items-center justify-center text-[#E7C666] text-[10px]">
+                  ●
+                </div>
+                <div className="relative z-10 w-8 h-11 sm:w-10 sm:h-14 -translate-y-0.5 rounded-md bg-gradient-to-b from-[#33274D] to-[#161026] border-2 border-[#F3D77D] shadow-md flex items-center justify-center text-[#F3D77D] text-xs">
+                  👑
+                </div>
+                <div className="w-7 h-10 sm:w-9 sm:h-12 rotate-[15deg] -translate-x-2 rounded-md bg-gradient-to-b from-[#2A223D] to-[#130E21] border-2 border-[#E7C666] shadow flex items-center justify-center text-[#E7C666] text-xs">
+                  ♠
+                </div>
+              </div>
+              <h4 className="text-[11px] sm:text-xs font-extrabold text-amber-100 leading-tight pb-0.5">
+                Premium
+              </h4>
+            </div>
           </div>
 
-          <div 
-            onClick={() => handlePlayDeck('Gratitude Cards')}
-            className="p-3 rounded-2xl bg-[#342218]/85 border border-amber-400/35 hover:border-amber-300 flex flex-col items-center justify-center text-center cursor-pointer transition-all h-20 sm:h-24 hover:-translate-y-0.5 shadow-md"
+          {/* 3. Recommended */}
+          <div
+            onClick={() => setScreen('store')}
+            className="group relative h-[126px] sm:h-[164px] rounded-2xl p-1.5 cursor-pointer bg-gradient-to-b from-[#225280] to-[#123154] border-[3px] border-[#5AC8FA]/85 hover:border-sky-200 shadow-[inset_0_2px_0_rgba(255,255,255,0.28),0_7px_0_#0A203B,0_12px_20px_rgba(10,4,28,0.55)] hover:-translate-y-0.5 active:translate-y-1 active:shadow-[0_3px_0_#0A203B] transition-all flex flex-col"
           >
-            <span className="text-2xl mb-1">🌱</span>
-            <span className="text-[10px] sm:text-xs font-bold text-amber-100 leading-tight">Gratitude Cards</span>
-          </div>
-
-          <div 
-            onClick={() => handlePlayDeck('What If? Scenarios')}
-            className="p-3 rounded-2xl bg-[#29154A]/85 border border-purple-400/35 hover:border-purple-300 flex flex-col items-center justify-center text-center cursor-pointer transition-all h-20 sm:h-24 hover:-translate-y-0.5 shadow-md"
-          >
-            <span className="text-2xl mb-1">❓</span>
-            <span className="text-[10px] sm:text-xs font-bold text-purple-100 leading-tight">What If? Scenarios</span>
-          </div>
-
-          <div 
-            onClick={() => handlePlayDeck('Random Fun Talk')}
-            className="p-3 rounded-2xl bg-[#201C3A]/85 border border-indigo-400/35 hover:border-indigo-300 flex flex-col items-center justify-center text-center cursor-pointer transition-all h-20 sm:h-24 hover:-translate-y-0.5 shadow-md"
-          >
-            <span className="text-2xl mb-1">🎲</span>
-            <span className="text-[10px] sm:text-xs font-bold text-indigo-100 leading-tight">Random Fun Talk</span>
+            <span className="absolute -top-2 -right-1.5 z-20 text-xl sm:text-2xl drop-shadow-[0_2px_6px_rgba(250,204,21,0.75)]">
+              ✨
+            </span>
+            <div className="w-full h-full rounded-xl border border-white/20 bg-white/[0.04] p-1.5 flex flex-col items-center justify-between text-center">
+              <div className="flex-1 flex items-center justify-center relative w-full group-hover:scale-105 transition-transform">
+                <div className="w-7 h-10 sm:w-9 sm:h-12 -rotate-[15deg] translate-x-2 rounded-md bg-gradient-to-b from-purple-400 to-indigo-600 border-2 border-white shadow flex items-center justify-center text-sky-100 text-[10px]">
+                  ✦
+                </div>
+                <div className="relative z-10 w-8 h-11 sm:w-10 sm:h-14 -translate-y-0.5 rounded-md bg-gradient-to-b from-pink-400 to-fuchsia-600 border-2 border-white shadow-md flex items-center justify-center text-yellow-200 text-xs">
+                  ✦
+                </div>
+                <div className="w-7 h-10 sm:w-9 sm:h-12 rotate-[15deg] -translate-x-2 rounded-md bg-gradient-to-b from-cyan-400 to-teal-500 border-2 border-white shadow flex items-center justify-center text-yellow-100 text-[10px]">
+                  ✦
+                </div>
+              </div>
+              <h4 className="text-[11px] sm:text-xs font-extrabold text-white leading-tight pb-0.5">
+                Recommended
+              </h4>
+            </div>
           </div>
         </div>
       </div>
