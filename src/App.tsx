@@ -7,6 +7,7 @@ import { DashboardView } from './components/DashboardView';
 import { GameTable } from './components/GameTable';
 import { FriendsView } from './components/FriendsView';
 import { SettingsView } from './components/SettingsView';
+import { ProfileView } from './components/ProfileView';
 import { MyCardsView } from './components/MyCardsView';
 import { MatchmakingModal } from './components/MatchmakingModal';
 import { StoreView } from './components/StoreView';
@@ -47,6 +48,7 @@ export const App: React.FC = () => {
           {currentScreen === 'game' && <GameTable />}
           {currentScreen === 'friends' && <FriendsView />}
           {currentScreen === 'settings' && <SettingsView />}
+          {currentScreen === 'profile' && <ProfileView />}
           {currentScreen === 'my-cards' && <MyCardsView />}
           {currentScreen === 'matchmaking' && <MatchmakingModal />}
           {currentScreen === 'store' && <StoreView />}

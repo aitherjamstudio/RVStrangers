@@ -11,12 +11,12 @@ export const TopNav: React.FC = () => {
 
   return (
     <header className="sticky top-0 z-30 w-full bg-transparent backdrop-blur-md py-2.5 sm:py-3 flex items-center justify-between gap-2 select-none transition-all">
-      {/* Left: User Avatar (Settings & Profile Button) */}
+      {/* Left: User Avatar (Profile Page Button) */}
       <button 
-        onClick={() => setScreen('settings')}
+        onClick={() => setScreen('profile')}
         className="flex items-center gap-2 cursor-pointer group focus:outline-none shrink-0"
-        title={currentUser ? `${currentUser.name} (@${currentUser.handle})` : "Settings & Profile"}
-        aria-label="Settings & Profile"
+        title={currentUser ? `${currentUser.name} (@${currentUser.handle})` : "View Profile"}
+        aria-label="View Profile"
       >
         <div className="relative">
           <img 
