@@ -1,7 +1,6 @@
 import React from 'react';
 import { useGameStore } from '../store/useGameStore';
 import { resolveAvatarUrl } from '../utils/avatars';
-import { Bell } from 'lucide-react';
 import { Coin3D } from './Coin3D';
 import { DiamondIcon } from './DiamondIcon';
 
@@ -94,11 +93,16 @@ export const TopNav: React.FC = () => {
               }
               showToast('No new notifications.');
             }}
-            className="relative w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-[#241C4F]/90 border border-white/15 flex items-center justify-center text-amber-400 hover:bg-[#31266A] hover:text-amber-300 transition-all shadow-md hover:scale-105 active:scale-95 shrink-0"
+            className="relative w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-[#241C4F]/90 border border-white/15 flex items-center justify-center hover:bg-[#31266A] transition-all shadow-md hover:scale-105 active:scale-95 shrink-0"
             title="Notifications"
             aria-label="Notifications"
           >
-            <Bell className="w-4 h-4 fill-amber-400/90" />
+            <img
+              src={`${baseUrl}app/notification.webp`}
+              alt="Notifications"
+              className="w-5 h-5 object-contain select-none"
+              draggable={false}
+            />
           </button>
         </div>
       </div>

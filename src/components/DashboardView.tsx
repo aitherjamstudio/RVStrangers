@@ -66,11 +66,11 @@ export const DashboardView: React.FC = () => {
       {/* ======================================================== */}
       {/* 1. HERO GAME MODE CARDS (Play Online vs Play Local)      */}
       {/* ======================================================== */}
-      <div className="grid grid-cols-2 gap-3 sm:gap-5">
+      <div className="grid grid-cols-2 gap-3.5 sm:gap-5">
         {/* Play Online Card */}
         <div
           onClick={handlePlayOnline}
-          className="group relative overflow-hidden rounded-[26px] p-3.5 sm:p-5 bg-gradient-to-b from-[#A03DF7] via-[#8B2CE8] to-[#7421D6] border-2 border-white/30 cursor-pointer shadow-[0_7px_0_#4F1399,0_16px_30px_rgba(36,8,74,0.6)] hover:-translate-y-0.5 active:translate-y-1 active:shadow-[0_3px_0_#4F1399] transition-all min-h-[195px] sm:min-h-[235px] flex flex-col items-center justify-between text-center"
+          className="group relative overflow-hidden rounded-[28px] p-3.5 sm:p-5 bg-gradient-to-b from-[#A342F8] via-[#8B2CE8] to-[#711FD3] border-[4px] border-[#DFADFF]/85 cursor-pointer shadow-[inset_0_3px_0_rgba(255,255,255,0.4),inset_0_-4px_0_rgba(45,8,92,0.45),0_10px_0_#52129E,0_18px_32px_rgba(24,5,54,0.72)] hover:-translate-y-0.5 active:translate-y-1.5 active:shadow-[inset_0_3px_0_rgba(255,255,255,0.35),0_4px_0_#52129E] transition-all min-h-[205px] sm:min-h-[245px] flex flex-col items-center justify-between text-center"
         >
           {/* Top glossy shine */}
           <div className="absolute inset-x-3 top-1 h-5 rounded-full bg-white/15 blur-[2px] pointer-events-none" />
@@ -116,8 +116,8 @@ export const DashboardView: React.FC = () => {
           </div>
 
           <div className="relative z-10 pb-0.5">
-            <h3 className="text-base sm:text-xl font-extrabold text-white tracking-tight drop-shadow-sm">Play Online</h3>
-            <p className="text-[11px] sm:text-xs text-purple-100/90 mt-0.5 leading-snug">
+            <h3 className="text-lg sm:text-2xl font-black text-white tracking-tight drop-shadow-[0_2px_4px_rgba(0,0,0,0.35)]">Play Online</h3>
+            <p className="text-[11px] sm:text-xs font-semibold text-purple-100/95 mt-0.5 leading-snug">
               {isGuest ? 'Sign in to play worldwide' : 'Play with people anywhere'}
             </p>
           </div>
@@ -126,7 +126,7 @@ export const DashboardView: React.FC = () => {
         {/* Play Local Card */}
         <div
           onClick={handleOpenLocalModal}
-          className="group relative overflow-hidden rounded-[26px] p-3.5 sm:p-5 bg-gradient-to-b from-[#FF9068] via-[#FF734F] to-[#F35838] border-2 border-white/30 cursor-pointer shadow-[0_7px_0_#B4341C,0_16px_30px_rgba(68,14,10,0.55)] hover:-translate-y-0.5 active:translate-y-1 active:shadow-[0_3px_0_#B4341C] transition-all min-h-[195px] sm:min-h-[235px] flex flex-col items-center justify-between text-center"
+          className="group relative overflow-hidden rounded-[28px] p-3.5 sm:p-5 bg-gradient-to-b from-[#FF966E] via-[#FF734F] to-[#F15434] border-[4px] border-[#FFCBB5]/90 cursor-pointer shadow-[inset_0_3px_0_rgba(255,255,255,0.4),inset_0_-4px_0_rgba(130,28,12,0.35),0_10px_0_#B8341B,0_18px_32px_rgba(68,14,10,0.65)] hover:-translate-y-0.5 active:translate-y-1.5 active:shadow-[inset_0_3px_0_rgba(255,255,255,0.35),0_4px_0_#B8341B] transition-all min-h-[205px] sm:min-h-[245px] flex flex-col items-center justify-between text-center"
         >
           {/* Top glossy shine */}
           <div className="absolute inset-x-3 top-1 h-5 rounded-full bg-white/15 blur-[2px] pointer-events-none" />
@@ -164,8 +164,8 @@ export const DashboardView: React.FC = () => {
           </div>
 
           <div className="relative z-10 pb-0.5">
-            <h3 className="text-base sm:text-xl font-extrabold text-white tracking-tight drop-shadow-sm">Play Local</h3>
-            <p className="text-[11px] sm:text-xs text-orange-50/90 mt-0.5 leading-snug">
+            <h3 className="text-lg sm:text-2xl font-black text-white tracking-tight drop-shadow-[0_2px_4px_rgba(0,0,0,0.3)]">Play Local</h3>
+            <p className="text-[11px] sm:text-xs font-semibold text-orange-50/95 mt-0.5 leading-snug">
               {isGuest ? 'Join nearby game rooms' : 'Play together nearby'}
             </p>
           </div>
@@ -178,7 +178,7 @@ export const DashboardView: React.FC = () => {
       <div className="space-y-2.5">
         <div
           onClick={() => setScreen('friends')}
-          className="relative overflow-hidden rounded-2xl px-3.5 py-3 sm:px-5 sm:py-3.5 bg-gradient-to-r from-[#1DA89E] via-[#4663B8] to-[#6B43C9] border-2 border-white/25 shadow-[0_5px_0_#2D1C66,0_12px_24px_rgba(17,5,40,0.5)] flex items-center justify-between gap-3 cursor-pointer hover:-translate-y-0.5 active:translate-y-0.5 transition-all"
+          className="relative overflow-hidden rounded-2xl px-3.5 py-3 sm:px-5 sm:py-3.5 bg-gradient-to-r from-[#1DA89E] via-[#4663B8] to-[#6B43C9] border-[3px] border-white/35 shadow-[inset_0_2px_0_rgba(255,255,255,0.3),0_7px_0_#2D1C66,0_14px_26px_rgba(17,5,40,0.55)] flex items-center justify-between gap-3 cursor-pointer hover:-translate-y-0.5 active:translate-y-1 active:shadow-[0_3px_0_#2D1C66] transition-all"
         >
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-white/15 border border-white/25 flex items-center justify-center shrink-0 shadow-inner text-xl sm:text-2xl">
@@ -260,7 +260,7 @@ export const DashboardView: React.FC = () => {
             <div
               key={deck.title}
               onClick={() => handlePlayDeck(deck.title)}
-              className={`${deck.desktopOnly ? 'hidden sm:flex' : 'flex'} group relative aspect-[3/4] rounded-2xl p-1.5 cursor-pointer bg-gradient-to-b from-[#2A2363] to-[#1A1545] border-2 border-[#7A74DA]/50 hover:border-white/60 shadow-[0_6px_0_#0D0A29,0_12px_20px_rgba(10,4,28,0.55)] hover:-translate-y-1 active:translate-y-0.5 transition-all flex-col`}
+              className={`${deck.desktopOnly ? 'hidden sm:flex' : 'flex'} group relative aspect-[3/4] rounded-2xl p-1.5 cursor-pointer bg-gradient-to-b from-[#2E276E] to-[#1A1545] border-[3px] border-[#8D87EC]/65 hover:border-white/75 shadow-[inset_0_2px_0_rgba(255,255,255,0.22),0_8px_0_#0D0A29,0_14px_24px_rgba(10,4,28,0.6)] hover:-translate-y-1 active:translate-y-1 active:shadow-[0_3px_0_#0D0A29] transition-all flex-col`}
             >
               <div className={`w-full h-full rounded-xl border border-white/20 bg-gradient-to-b ${deck.glow} p-2 flex flex-col items-center justify-between text-center`}>
                 <span className="text-[9px] sm:text-[10px] font-bold text-purple-200/80">
