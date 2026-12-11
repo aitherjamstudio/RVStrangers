@@ -195,7 +195,7 @@ export const DashboardView: React.FC = () => {
             }}
             className="shrink-0 px-3.5 sm:px-4 py-1.5 sm:py-2 rounded-xl bg-gradient-to-b from-[#34E058] to-[#1EB83D] border border-white/30 text-white font-extrabold text-xs sm:text-sm shadow-[0_3px_0_#14822B] hover:brightness-105 active:translate-y-0.5 transition-all"
           >
-            + Add
+            Friends Zone
           </button>
         </div>
       </div>

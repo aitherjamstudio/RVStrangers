@@ -9,6 +9,33 @@ import {
 } from '../services/hostedAuth';
 
 const SESSION_STORAGE_KEY = 'rvstrangers_auth_session';
+const SETTINGS_STORAGE_KEY = 'rvstrangers_game_settings';
+
+export interface GameSettings {
+  soundEnabled: boolean;
+  hapticsEnabled: boolean;
+  cardAnimations: boolean;
+  showTurnTimer: boolean;
+  matchInvites: boolean;
+}
+
+const DEFAULT_GAME_SETTINGS: GameSettings = {
+  soundEnabled: true,
+  hapticsEnabled: true,
+  cardAnimations: true,
+  showTurnTimer: true,
+  matchInvites: true,
+};
+
+const getInitialGameSettings = (): GameSettings => {
+  try {
+    const raw = typeof window !== 'undefined' ? localStorage.getItem(SETTINGS_STORAGE_KEY) : null;
+    if (!raw) return DEFAULT_GAME_SETTINGS;
+    return { ...DEFAULT_GAME_SETTINGS, ...JSON.parse(raw) };
+  } catch {
+    return DEFAULT_GAME_SETTINGS;
+  }
+};
 
 const getInitialSession = (): AuthSession | null => {
   try {
@@ -46,6 +73,8 @@ interface GameStore {
   setScreen: (screen: ScreenType) => void;
   isDarkMode: boolean;
   toggleTheme: () => void;
+  gameSettings: GameSettings;
+  updateGameSettings: (partial: Partial<GameSettings>) => void;
   coins: number;
   diamonds: number;
   addCoins: (amount: number) => Promise<void>;
@@ -119,6 +148,15 @@ export const useGameStore = create<GameStore>((set, get) => ({
   setScreen: (screen) => set({ currentScreen: screen }),
   isDarkMode: true,
   toggleTheme: () => set((state) => ({ isDarkMode: !state.isDarkMode })),
+  gameSettings: getInitialGameSettings(),
+  updateGameSettings: (partial) =>
+    set((state) => {
+      const next = { ...state.gameSettings, ...partial };
+      try {
+        localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(next));
+      } catch {}
+      return { gameSettings: next };
+    }),
   coins: 0,
   diamonds: 0,
   token: initialSession?.token || null,

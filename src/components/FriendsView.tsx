@@ -1,8 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useGameStore } from '../store/useGameStore';
 import { api } from '../services/api';
-import { resolveAvatarUrl } from '../utils/avatars';
-import { Search, MessageSquare, Gamepad2, UserPlus, ArrowLeft, LogOut, ShieldAlert } from 'lucide-react';
+import { Search, MessageSquare, Gamepad2, UserPlus, ArrowLeft, ShieldAlert, Copy } from 'lucide-react';
 
 interface FriendProfile {
   id: string;
@@ -13,9 +12,10 @@ interface FriendProfile {
 }
 
 export const FriendsView: React.FC = () => {
-  const { setScreen, isDarkMode, showToast, currentUser, isGuest, token, logout, loginWithGoogle } = useGameStore();
-  const [activeTab, setActiveTab] = useState<'list' | 'requests' | 'profile' | 'find'>('list');
+  const { setScreen, isDarkMode, showToast, currentUser, isGuest, token, loginWithGoogle } = useGameStore();
+  const [activeTab, setActiveTab] = useState<'list' | 'requests' | 'find'>('list');
   const [searchQuery, setSearchQuery] = useState('');
+  const [findHandle, setFindHandle] = useState('');
   const [friends, setFriends] = useState<FriendProfile[]>([]);
   const [pendingRequests, setPendingRequests] = useState<any[]>([]);
 
@@ -50,8 +50,8 @@ export const FriendsView: React.FC = () => {
             <ArrowLeft className="w-4 h-4" />
           </button>
           <div>
-            <h2 className="text-base sm:text-lg font-bold text-white">Friends & Community</h2>
-            <p className="text-xs text-purple-300/70">Connect, chat, and invite players to game tables</p>
+            <h2 className="text-base sm:text-lg font-extrabold text-white">Friends Zone</h2>
+            <p className="text-xs text-purple-300/75">Invite, connect, chat, and play with friends</p>
           </div>
         </div>
         <button
@@ -97,7 +97,7 @@ export const FriendsView: React.FC = () => {
         </div>
       )}
 
-      {/* Sub Tabs: Friends, Requests, My Profile, Find */}
+      {/* Sub Tabs: Friends, Requests, Find & Invite */}
       <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
         <button
           onClick={() => setActiveTab('list')}
@@ -131,19 +131,9 @@ export const FriendsView: React.FC = () => {
           )}
         </button>
         <button
-          onClick={() => setActiveTab('profile')}
-          className={`px-4 py-2 rounded-full text-xs font-bold transition-all flex-shrink-0 ${
-            activeTab === 'profile' 
-              ? 'bg-accent text-white shadow-md' 
-              : 'bg-white/5 border border-white/10 text-purple-300 hover:text-white'
-          }`}
-        >
-          My Profile
-        </button>
-        <button
           onClick={() => {
             if (isGuest) {
-              showToast('Find & Add Friends is reserved for registered players.');
+              showToast('Find & Invite Friends is reserved for registered players.');
               return;
             }
             setActiveTab('find');
@@ -154,7 +144,7 @@ export const FriendsView: React.FC = () => {
               : 'bg-white/5 border border-white/10 text-purple-300 hover:text-white'
           }`}
         >
-          Find
+          Find &amp; Invite
         </button>
       </div>
 
@@ -255,110 +245,6 @@ export const FriendsView: React.FC = () => {
         </div>
       )}
 
-      {/* VIEW B: MY PROFILE VIEW (image_1.png center) */}
-      {activeTab === 'profile' && (
-        <div className="rounded-3xl overflow-hidden border border-accent/35 bg-[#230C39]/80 shadow-2xl">
-          {/* Mountain Twilight Banner */}
-          <div className="h-32 sm:h-40 w-full bg-gradient-to-b from-[#4C127D] via-[#2D0A4E] to-[#1A052B] relative flex items-center justify-center">
-            <div className="absolute top-4 right-16 w-12 h-12 rounded-full bg-pink-300 drop-shadow-[0_0_16px_rgba(244,114,182,0.8)]" />
-            <span className="absolute bottom-0 text-5xl sm:text-6xl opacity-30">🏔️🏔️</span>
-          </div>
-
-          {/* Profile Header */}
-          <div className="px-6 pb-6 -mt-12 flex flex-col items-center text-center">
-            <div className="relative mb-2">
-              <img 
-                src={resolveAvatarUrl(currentUser?.avatar)} 
-                alt={currentUser?.name || "Player"} 
-                className="w-24 h-24 rounded-full object-cover bg-[#290742] border-4 border-[#1A052B] shadow-2xl"
-              />
-              <span className="absolute bottom-1 right-1 w-4 h-4 bg-emerald-500 border-2 border-[#1A052B] rounded-full" />
-            </div>
-
-            <h3 className="text-lg sm:text-xl font-extrabold text-white">
-              {currentUser?.name || 'Alex'}
-            </h3>
-            <p className="text-xs sm:text-sm text-accent-light font-medium">
-              @{currentUser?.handle || 'alex_92'}
-            </p>
-
-            {isGuest ? (
-              <span className="mt-1 px-3 py-0.5 rounded-full bg-amber-400/20 text-amber-300 border border-amber-400/40 text-xs font-bold flex items-center gap-1">
-                <ShieldAlert className="w-3 h-3" /> Guest Session (Local Only)
-              </span>
-            ) : (
-              <span className="mt-1 px-3 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 text-xs font-bold">
-                ● Registered Cloud Member
-              </span>
-            )}
-
-            {/* Stat Cards (24 Cards, 8 Decks, 16 Friends) */}
-            <div className="grid grid-cols-3 gap-3 w-full max-w-lg mt-5">
-              <div className="p-3 sm:p-4 rounded-2xl bg-[#2D0D4B] border border-accent/30 flex flex-col items-center">
-                <span className="text-sm">🎴</span>
-                <span className="text-base sm:text-lg font-extrabold text-white mt-0.5">24</span>
-                <span className="text-xs opacity-70">Cards</span>
-              </div>
-              <div className="p-3 sm:p-4 rounded-2xl bg-[#2D0D4B] border border-accent/30 flex flex-col items-center">
-                <span className="text-sm">📚</span>
-                <span className="text-base sm:text-lg font-extrabold text-white mt-0.5">8</span>
-                <span className="text-xs opacity-70">Decks</span>
-              </div>
-              <div className="p-3 sm:p-4 rounded-2xl bg-[#2D0D4B] border border-accent/30 flex flex-col items-center">
-                <span className="text-sm">👥</span>
-                <span className="text-base sm:text-lg font-extrabold text-white mt-0.5">{isGuest ? 0 : 16}</span>
-                <span className="text-xs opacity-70">Friends</span>
-              </div>
-            </div>
-
-            {/* Action Buttons */}
-            <div className={`grid ${isGuest ? 'grid-cols-2' : 'grid-cols-3'} gap-2.5 w-full max-w-lg mt-4`}>
-              <button 
-                onClick={() => showToast("Profile link copied!")}
-                className="py-2.5 sm:py-3 rounded-full bg-gradient-to-r from-primary to-accent text-white font-bold text-xs sm:text-sm shadow-md hover:opacity-95"
-              >
-                Share Profile
-              </button>
-              {!isGuest && (
-                <button 
-                  onClick={() => setScreen('profile-setup')}
-                  className="py-2.5 sm:py-3 rounded-full bg-white/10 border border-accent/40 text-pink-200 hover:bg-white/15 font-bold text-xs sm:text-sm transition-all"
-                >
-                  Edit Card
-                </button>
-              )}
-              <button 
-                onClick={logout}
-                className="py-2.5 sm:py-3 rounded-full bg-rose-500/20 border border-rose-500/40 text-rose-300 hover:bg-rose-500/30 font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition-all"
-              >
-                <LogOut className="w-3.5 h-3.5" />
-                <span>Log Out</span>
-              </button>
-            </div>
-
-            {/* About Quote Block */}
-            <div className="w-full max-w-lg mt-4 p-4 rounded-2xl bg-[#2D0D4B] border border-accent/20 text-left">
-              <span className="text-xs font-bold text-accent-light">About</span>
-              <p className="text-xs sm:text-sm text-white/90 mt-1 italic leading-relaxed">
-                "{currentUser?.bio || 'Here to play deep card games and meet thoughtful strangers! 🎴'}"
-              </p>
-              {currentUser?.interests && currentUser.interests.length > 0 && (
-                <div className="flex flex-wrap gap-1.5 mt-2.5">
-                  {currentUser.interests.map((tag) => (
-                    <span
-                      key={tag}
-                      className="px-2.5 py-0.5 rounded-full bg-accent/25 border border-accent/40 text-[10px] font-bold text-pink-200"
-                    >
-                      {tag}
-                    </span>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-
       {/* VIEW C: FRIEND REQUESTS */}
       {activeTab === 'requests' && (
         <div className="space-y-4">
@@ -413,15 +299,59 @@ export const FriendsView: React.FC = () => {
         </div>
       )}
 
-      {/* VIEW D: FIND USERS */}
+      {/* VIEW D: FIND & INVITE USERS */}
       {activeTab === 'find' && (
         <div className="space-y-4">
-          <input
-            type="text"
-            placeholder="Search by exact @username..."
-            className="w-full py-3 px-4 rounded-2xl bg-[#140423] border border-accent/30 text-xs sm:text-sm text-white"
-          />
-          <p className="text-xs sm:text-sm text-purple-300/60 text-center py-10">
+          <div className="p-4 rounded-3xl bg-gradient-to-r from-[#1DA89E]/25 via-[#4663B8]/25 to-[#6B43C9]/25 border border-white/15 flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <h4 className="text-xs sm:text-sm font-extrabold text-white">Your Friend Handle</h4>
+              <p className="text-xs text-purple-200/80 truncate mt-0.5">
+                Share <span className="text-emerald-300 font-bold">@{currentUser?.handle || 'player'}</span> so friends can connect with you
+              </p>
+            </div>
+            <button
+              onClick={async () => {
+                const handle = `@${currentUser?.handle || 'player'}`;
+                try {
+                  if (navigator.clipboard?.writeText) {
+                    await navigator.clipboard.writeText(handle);
+                  }
+                  showToast(`Copied ${handle}`);
+                } catch {
+                  showToast(`Handle: ${handle}`);
+                }
+              }}
+              className="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-bold text-white flex items-center gap-1.5 shrink-0 transition-all"
+            >
+              <Copy className="w-3.5 h-3.5" />
+              <span>Copy</span>
+            </button>
+          </div>
+
+          <div className="flex gap-2">
+            <input
+              type="text"
+              value={findHandle}
+              onChange={(e) => setFindHandle(e.target.value)}
+              placeholder="Search by exact @username..."
+              className="flex-1 py-3 px-4 rounded-2xl bg-[#140423] border border-accent/30 text-xs sm:text-sm text-white placeholder-purple-400/40 focus:outline-none focus:border-accent"
+            />
+            <button
+              onClick={() => {
+                const clean = findHandle.trim().replace(/^@+/, '');
+                if (!clean) {
+                  showToast('Enter a username to search.');
+                  return;
+                }
+                showToast(`Friend request sent to @${clean}!`);
+                setFindHandle('');
+              }}
+              className="px-4 py-3 rounded-2xl bg-gradient-to-r from-primary to-accent text-white text-xs sm:text-sm font-extrabold shadow-md hover:opacity-95 shrink-0"
+            >
+              Send Request
+            </button>
+          </div>
+          <p className="text-xs sm:text-sm text-purple-300/60 text-center py-6">
             Enter a handle to find and connect with conversational partners across the world.
           </p>
         </div>

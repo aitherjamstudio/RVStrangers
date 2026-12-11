@@ -26,7 +26,7 @@ export const BottomNav: React.FC = () => {
       afterIcon: `${baseUrl}app/store_after.webp`,
     },
     {
-      id: 'friends' as const,
+      id: 'settings' as const,
       label: 'Settings',
       beforeIcon: `${baseUrl}app/settings_before.webp`,
       afterIcon: `${baseUrl}app/settings_after.webp`,
