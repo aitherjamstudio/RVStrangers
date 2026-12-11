@@ -51,15 +51,15 @@ export const DashboardView: React.FC = () => {
   };
 
   return (
-    <div className="w-full h-[calc(100dvh-8.25rem)] sm:h-[calc(100dvh-9.25rem)] flex flex-col justify-between gap-2.5 sm:gap-4 pt-1 sm:pt-2 pb-1 select-none font-comfortaa overflow-hidden">
+    <div className="w-full h-[calc(100dvh-8.5rem)] sm:h-[calc(100dvh-9.5rem)] flex flex-col justify-evenly gap-2 sm:gap-3 pt-0.5 pb-2 select-none font-comfortaa overflow-hidden">
       {/* ======================================================== */}
       {/* 1. HERO GAME MODE CARDS (Play Online vs Play Local)      */}
       {/* ======================================================== */}
-      <div className="grid grid-cols-2 gap-3 sm:gap-5 flex-1 min-h-0 max-h-[255px]">
+      <div className="grid grid-cols-2 gap-3 sm:gap-5 shrink-0">
         {/* Play Online Card */}
         <div
           onClick={handlePlayOnline}
-          className="group relative overflow-hidden rounded-[26px] p-3 sm:p-5 bg-gradient-to-b from-[#A342F8] via-[#8B2CE8] to-[#711FD3] border-[4px] border-[#DFADFF]/85 cursor-pointer shadow-[inset_0_3px_0_rgba(255,255,255,0.4),inset_0_-4px_0_rgba(45,8,92,0.45),0_9px_0_#52129E,0_16px_28px_rgba(24,5,54,0.72)] hover:-translate-y-0.5 active:translate-y-1.5 active:shadow-[inset_0_3px_0_rgba(255,255,255,0.35),0_4px_0_#52129E] transition-all h-full flex flex-col items-center justify-between text-center"
+          className="group relative overflow-hidden rounded-[26px] px-3 py-3 sm:p-5 bg-gradient-to-b from-[#A342F8] via-[#8B2CE8] to-[#711FD3] border-[4px] border-[#DFADFF]/85 cursor-pointer shadow-[inset_0_3px_0_rgba(255,255,255,0.4),inset_0_-4px_0_rgba(45,8,92,0.45),0_9px_0_#52129E,0_16px_28px_rgba(24,5,54,0.72)] hover:-translate-y-0.5 active:translate-y-1.5 active:shadow-[inset_0_3px_0_rgba(255,255,255,0.35),0_4px_0_#52129E] transition-all h-[clamp(165px,28dvh,225px)] flex flex-col items-center justify-center gap-2 sm:gap-3 text-center"
         >
           {/* Top glossy shine */}
           <div className="absolute inset-x-3 top-1 h-5 rounded-full bg-white/15 blur-[2px] pointer-events-none" />
@@ -70,7 +70,7 @@ export const DashboardView: React.FC = () => {
           )}
 
           {/* Illustration: Fanned Cards + 3D Globe */}
-          <div className="relative w-28 h-24 sm:w-36 sm:h-28 flex items-center justify-center mt-1 group-hover:scale-105 transition-transform">
+          <div className="relative w-32 h-24 sm:w-40 sm:h-28 flex items-center justify-center group-hover:scale-105 transition-transform">
             {/* Fanned mini cards */}
             <div className="absolute -translate-x-8 -translate-y-1 -rotate-[22deg] w-9 h-12 sm:w-11 sm:h-14 rounded-lg bg-white/95 border border-purple-200 shadow-md flex items-center justify-center text-rose-500 text-xs font-bold">
               ♥
@@ -115,7 +115,7 @@ export const DashboardView: React.FC = () => {
         {/* Play Local Card */}
         <div
           onClick={handleOpenLocalModal}
-          className="group relative overflow-hidden rounded-[26px] p-3 sm:p-5 bg-gradient-to-b from-[#FF966E] via-[#FF734F] to-[#F15434] border-[4px] border-[#FFCBB5]/90 cursor-pointer shadow-[inset_0_3px_0_rgba(255,255,255,0.4),inset_0_-4px_0_rgba(130,28,12,0.35),0_9px_0_#B8341B,0_16px_28px_rgba(68,14,10,0.65)] hover:-translate-y-0.5 active:translate-y-1.5 active:shadow-[inset_0_3px_0_rgba(255,255,255,0.35),0_4px_0_#B8341B] transition-all h-full flex flex-col items-center justify-between text-center"
+          className="group relative overflow-hidden rounded-[26px] px-3 py-3 sm:p-5 bg-gradient-to-b from-[#FF966E] via-[#FF734F] to-[#F15434] border-[4px] border-[#FFCBB5]/90 cursor-pointer shadow-[inset_0_3px_0_rgba(255,255,255,0.4),inset_0_-4px_0_rgba(130,28,12,0.35),0_9px_0_#B8341B,0_16px_28px_rgba(68,14,10,0.65)] hover:-translate-y-0.5 active:translate-y-1.5 active:shadow-[inset_0_3px_0_rgba(255,255,255,0.35),0_4px_0_#B8341B] transition-all h-[clamp(165px,28dvh,225px)] flex flex-col items-center justify-center gap-2 sm:gap-3 text-center"
         >
           {/* Top glossy shine */}
           <div className="absolute inset-x-3 top-1 h-5 rounded-full bg-white/15 blur-[2px] pointer-events-none" />
@@ -126,7 +126,7 @@ export const DashboardView: React.FC = () => {
           )}
 
           {/* Illustration: Friends Group + Fanned Heart Cards */}
-          <div className="relative w-28 h-24 sm:w-36 sm:h-28 flex items-center justify-center mt-1 group-hover:scale-105 transition-transform">
+          <div className="relative w-32 h-24 sm:w-40 sm:h-28 flex items-center justify-center group-hover:scale-105 transition-transform">
             {/* Group of 4 cute rounded avatars */}
             <div className="flex items-end justify-center -space-x-2 mb-3">
               <div className="w-8 h-9 sm:w-9 sm:h-10 rounded-full bg-gradient-to-b from-amber-300 to-amber-500 border-2 border-white shadow-md flex items-center justify-center text-sm sm:text-base">
@@ -221,20 +221,20 @@ export const DashboardView: React.FC = () => {
           {/* 1. Top Played */}
           <div
             onClick={() => setScreen('store')}
-            className="group relative h-[126px] sm:h-[164px] rounded-2xl p-1.5 cursor-pointer bg-gradient-to-b from-[#4F359A] to-[#2F1D6B] border-[3px] border-[#9E88F6]/80 hover:border-white/80 shadow-[inset_0_2px_0_rgba(255,255,255,0.28),0_7px_0_#1C1047,0_12px_20px_rgba(10,4,28,0.55)] hover:-translate-y-0.5 active:translate-y-1 active:shadow-[0_3px_0_#1C1047] transition-all flex flex-col"
+            className="group relative h-[clamp(132px,21dvh,188px)] rounded-2xl p-1.5 cursor-pointer bg-gradient-to-b from-[#4F359A] to-[#2F1D6B] border-[3px] border-[#9E88F6]/80 hover:border-white/80 shadow-[inset_0_2px_0_rgba(255,255,255,0.28),0_7px_0_#1C1047,0_12px_20px_rgba(10,4,28,0.55)] hover:-translate-y-0.5 active:translate-y-1 active:shadow-[0_3px_0_#1C1047] transition-all flex flex-col"
           >
             <span className="absolute -top-2 -right-1.5 z-20 text-xl sm:text-2xl drop-shadow-[0_2px_6px_rgba(251,146,60,0.75)]">
               🔥
             </span>
             <div className="w-full h-full rounded-xl border border-white/20 bg-white/[0.04] p-1.5 flex flex-col items-center justify-between text-center">
               <div className="flex-1 flex items-center justify-center relative w-full group-hover:scale-105 transition-transform">
-                <div className="w-7 h-10 sm:w-9 sm:h-12 -rotate-[15deg] translate-x-2 rounded-md bg-gradient-to-b from-sky-400 to-blue-600 border-2 border-white shadow flex items-center justify-center text-amber-200 text-xs">
+                <div className="w-8 h-11 sm:w-10 sm:h-14 -rotate-[15deg] translate-x-2 rounded-md bg-gradient-to-b from-sky-400 to-blue-600 border-2 border-white shadow flex items-center justify-center text-amber-200 text-xs">
                   ♠
                 </div>
-                <div className="relative z-10 w-8 h-11 sm:w-10 sm:h-14 -translate-y-0.5 rounded-md bg-gradient-to-b from-amber-300 to-orange-500 border-2 border-white shadow-md flex items-center justify-center text-white text-xs font-black">
+                <div className="relative z-10 w-9 h-12 sm:w-11 sm:h-[60px] -translate-y-0.5 rounded-md bg-gradient-to-b from-amber-300 to-orange-500 border-2 border-white shadow-md flex items-center justify-center text-white text-sm font-black">
                   ★
                 </div>
-                <div className="w-7 h-10 sm:w-9 sm:h-12 rotate-[15deg] -translate-x-2 rounded-md bg-gradient-to-b from-emerald-400 to-green-600 border-2 border-white shadow flex items-center justify-center text-rose-500 text-xs">
+                <div className="w-8 h-11 sm:w-10 sm:h-14 rotate-[15deg] -translate-x-2 rounded-md bg-gradient-to-b from-emerald-400 to-green-600 border-2 border-white shadow flex items-center justify-center text-rose-500 text-xs">
                   ♥
                 </div>
               </div>
@@ -247,20 +247,20 @@ export const DashboardView: React.FC = () => {
           {/* 2. Premium */}
           <div
             onClick={() => setScreen('store')}
-            className="group relative h-[126px] sm:h-[164px] rounded-2xl p-1.5 cursor-pointer bg-gradient-to-b from-[#3A2D5C] to-[#20183A] border-[3px] border-[#E7C666] hover:border-[#FDE68A] shadow-[inset_0_2px_0_rgba(255,245,190,0.35),0_7px_0_#9A7624,0_12px_20px_rgba(10,4,28,0.55)] hover:-translate-y-0.5 active:translate-y-1 active:shadow-[0_3px_0_#9A7624] transition-all flex flex-col"
+            className="group relative h-[clamp(132px,21dvh,188px)] rounded-2xl p-1.5 cursor-pointer bg-gradient-to-b from-[#3A2D5C] to-[#20183A] border-[3px] border-[#E7C666] hover:border-[#FDE68A] shadow-[inset_0_2px_0_rgba(255,245,190,0.35),0_7px_0_#9A7624,0_12px_20px_rgba(10,4,28,0.55)] hover:-translate-y-0.5 active:translate-y-1 active:shadow-[0_3px_0_#9A7624] transition-all flex flex-col"
           >
             <span className="absolute -top-2.5 -right-1.5 z-20 text-xl sm:text-2xl rotate-[14deg] drop-shadow-[0_2px_6px_rgba(250,204,21,0.75)]">
               👑
             </span>
             <div className="w-full h-full rounded-xl border border-[#E7C666]/45 bg-black/15 p-1.5 flex flex-col items-center justify-between text-center">
               <div className="flex-1 flex items-center justify-center relative w-full group-hover:scale-105 transition-transform">
-                <div className="w-7 h-10 sm:w-9 sm:h-12 -rotate-[15deg] translate-x-2 rounded-md bg-gradient-to-b from-[#2A223D] to-[#130E21] border-2 border-[#E7C666] shadow flex items-center justify-center text-[#E7C666] text-[10px]">
+                <div className="w-8 h-11 sm:w-10 sm:h-14 -rotate-[15deg] translate-x-2 rounded-md bg-gradient-to-b from-[#2A223D] to-[#130E21] border-2 border-[#E7C666] shadow flex items-center justify-center text-[#E7C666] text-[10px]">
                   ●
                 </div>
-                <div className="relative z-10 w-8 h-11 sm:w-10 sm:h-14 -translate-y-0.5 rounded-md bg-gradient-to-b from-[#33274D] to-[#161026] border-2 border-[#F3D77D] shadow-md flex items-center justify-center text-[#F3D77D] text-xs">
+                <div className="relative z-10 w-9 h-12 sm:w-11 sm:h-[60px] -translate-y-0.5 rounded-md bg-gradient-to-b from-[#33274D] to-[#161026] border-2 border-[#F3D77D] shadow-md flex items-center justify-center text-[#F3D77D] text-sm">
                   👑
                 </div>
-                <div className="w-7 h-10 sm:w-9 sm:h-12 rotate-[15deg] -translate-x-2 rounded-md bg-gradient-to-b from-[#2A223D] to-[#130E21] border-2 border-[#E7C666] shadow flex items-center justify-center text-[#E7C666] text-xs">
+                <div className="w-8 h-11 sm:w-10 sm:h-14 rotate-[15deg] -translate-x-2 rounded-md bg-gradient-to-b from-[#2A223D] to-[#130E21] border-2 border-[#E7C666] shadow flex items-center justify-center text-[#E7C666] text-xs">
                   ♠
                 </div>
               </div>
@@ -273,20 +273,20 @@ export const DashboardView: React.FC = () => {
           {/* 3. Recommended */}
           <div
             onClick={() => setScreen('store')}
-            className="group relative h-[126px] sm:h-[164px] rounded-2xl p-1.5 cursor-pointer bg-gradient-to-b from-[#225280] to-[#123154] border-[3px] border-[#5AC8FA]/85 hover:border-sky-200 shadow-[inset_0_2px_0_rgba(255,255,255,0.28),0_7px_0_#0A203B,0_12px_20px_rgba(10,4,28,0.55)] hover:-translate-y-0.5 active:translate-y-1 active:shadow-[0_3px_0_#0A203B] transition-all flex flex-col"
+            className="group relative h-[clamp(132px,21dvh,188px)] rounded-2xl p-1.5 cursor-pointer bg-gradient-to-b from-[#225280] to-[#123154] border-[3px] border-[#5AC8FA]/85 hover:border-sky-200 shadow-[inset_0_2px_0_rgba(255,255,255,0.28),0_7px_0_#0A203B,0_12px_20px_rgba(10,4,28,0.55)] hover:-translate-y-0.5 active:translate-y-1 active:shadow-[0_3px_0_#0A203B] transition-all flex flex-col"
           >
             <span className="absolute -top-2 -right-1.5 z-20 text-xl sm:text-2xl drop-shadow-[0_2px_6px_rgba(250,204,21,0.75)]">
               ✨
             </span>
             <div className="w-full h-full rounded-xl border border-white/20 bg-white/[0.04] p-1.5 flex flex-col items-center justify-between text-center">
               <div className="flex-1 flex items-center justify-center relative w-full group-hover:scale-105 transition-transform">
-                <div className="w-7 h-10 sm:w-9 sm:h-12 -rotate-[15deg] translate-x-2 rounded-md bg-gradient-to-b from-purple-400 to-indigo-600 border-2 border-white shadow flex items-center justify-center text-sky-100 text-[10px]">
+                <div className="w-8 h-11 sm:w-10 sm:h-14 -rotate-[15deg] translate-x-2 rounded-md bg-gradient-to-b from-purple-400 to-indigo-600 border-2 border-white shadow flex items-center justify-center text-sky-100 text-[10px]">
                   ✦
                 </div>
-                <div className="relative z-10 w-8 h-11 sm:w-10 sm:h-14 -translate-y-0.5 rounded-md bg-gradient-to-b from-pink-400 to-fuchsia-600 border-2 border-white shadow-md flex items-center justify-center text-yellow-200 text-xs">
+                <div className="relative z-10 w-9 h-12 sm:w-11 sm:h-[60px] -translate-y-0.5 rounded-md bg-gradient-to-b from-pink-400 to-fuchsia-600 border-2 border-white shadow-md flex items-center justify-center text-yellow-200 text-sm">
                   ✦
                 </div>
-                <div className="w-7 h-10 sm:w-9 sm:h-12 rotate-[15deg] -translate-x-2 rounded-md bg-gradient-to-b from-cyan-400 to-teal-500 border-2 border-white shadow flex items-center justify-center text-yellow-100 text-[10px]">
+                <div className="w-8 h-11 sm:w-10 sm:h-14 rotate-[15deg] -translate-x-2 rounded-md bg-gradient-to-b from-cyan-400 to-teal-500 border-2 border-white shadow flex items-center justify-center text-yellow-100 text-[10px]">
                   ✦
                 </div>
               </div>
