@@ -97,7 +97,19 @@ export const FriendsView: React.FC = () => {
         </div>
       )}
 
-      {/* Sub Tabs: Friends, Requests, Find & Invite */}
+      {/* Persistent Search Box (always visible above Friends / Requests / Invite) */}
+      <div className="relative">
+        <Search className="w-4 h-4 text-purple-400 absolute left-4 top-3.5" />
+        <input
+          type="text"
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          placeholder="Search friends by @username or name..."
+          className="w-full py-3 pl-11 pr-4 rounded-2xl bg-[#140423] border border-accent/30 text-xs sm:text-sm text-white placeholder-purple-400/40 focus:outline-none focus:border-accent"
+        />
+      </div>
+
+      {/* Sub Tabs: Friends, Requests, Invite */}
       <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
         <button
           onClick={() => setActiveTab('list')}
@@ -133,7 +145,7 @@ export const FriendsView: React.FC = () => {
         <button
           onClick={() => {
             if (isGuest) {
-              showToast('Find & Invite Friends is reserved for registered players.');
+              showToast('Invite is reserved for registered players.');
               return;
             }
             setActiveTab('find');
@@ -144,24 +156,13 @@ export const FriendsView: React.FC = () => {
               : 'bg-white/5 border border-white/10 text-purple-300 hover:text-white'
           }`}
         >
-          Find &amp; Invite
+          Invite
         </button>
       </div>
 
       {/* VIEW A: FRIENDS LIST (Responsive Grid: 1 col on mobile, 2 cols on tablet/desktop) */}
       {activeTab === 'list' && (
         <div className="space-y-4">
-          <div className="relative">
-            <Search className="w-4 h-4 text-purple-400 absolute left-4 top-3.5" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search by username or name..."
-              className="w-full py-3 pl-11 pr-4 rounded-2xl bg-[#140423] border border-accent/30 text-xs sm:text-sm text-white placeholder-purple-400/40 focus:outline-none focus:border-accent"
-            />
-          </div>
-
           {filteredFriends.length === 0 ? (
             <div className="p-8 rounded-3xl bg-[#230C39]/60 border border-accent/20 text-center space-y-3">
               <div className="w-12 h-12 rounded-full bg-accent/20 text-accent-light flex items-center justify-center mx-auto text-xl">
@@ -176,7 +177,7 @@ export const FriendsView: React.FC = () => {
                   onClick={() => setActiveTab('find')}
                   className="px-4 py-2 rounded-full bg-accent text-white text-xs font-bold shadow-md hover:bg-accent/80 transition-all"
                 >
-                  Find Players
+                  Invite Friends
                 </button>
               )}
             </div>
@@ -299,7 +300,7 @@ export const FriendsView: React.FC = () => {
         </div>
       )}
 
-      {/* VIEW D: FIND & INVITE USERS */}
+      {/* VIEW D: INVITE FRIENDS */}
       {activeTab === 'find' && (
         <div className="space-y-4">
           <div className="p-4 rounded-3xl bg-gradient-to-r from-[#1DA89E]/25 via-[#4663B8]/25 to-[#6B43C9]/25 border border-white/15 flex items-center justify-between gap-3">

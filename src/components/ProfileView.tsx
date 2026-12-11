@@ -60,7 +60,6 @@ export const ProfileView: React.FC = () => {
     });
   }, [token]);
 
-  const totalOwnedCards = ownedDecks.reduce((sum, d) => sum + d.cardCount, 0);
   const handleText = `@${currentUser?.handle || 'player'}`;
 
   const handleCopyUsername = async () => {
@@ -146,12 +145,12 @@ export const ProfileView: React.FC = () => {
             />
           </div>
 
-          <div className="flex-1 grid grid-cols-3 gap-1.5 sm:gap-2 text-center">
+          <div className="flex-1 grid grid-cols-2 gap-2.5 text-center">
             <button
               onClick={() => setScreen('my-cards')}
-              className="py-1.5 sm:py-2 rounded-2xl bg-purple-50 hover:bg-purple-100/80 border border-purple-200/70 transition-all"
+              className="py-2 sm:py-2.5 rounded-2xl bg-purple-50 hover:bg-purple-100/80 border border-purple-200/70 transition-all"
             >
-              <div className="text-sm sm:text-lg font-black text-[#1F1726] leading-tight">
+              <div className="text-base sm:text-xl font-black text-[#1F1726] leading-tight">
                 {ownedDecks.length}
               </div>
               <div className="text-[10px] sm:text-xs font-bold text-purple-700/80">
@@ -161,25 +160,13 @@ export const ProfileView: React.FC = () => {
 
             <button
               onClick={() => setScreen('friends')}
-              className="py-1.5 sm:py-2 rounded-2xl bg-purple-50 hover:bg-purple-100/80 border border-purple-200/70 transition-all"
+              className="py-2 sm:py-2.5 rounded-2xl bg-purple-50 hover:bg-purple-100/80 border border-purple-200/70 transition-all"
             >
-              <div className="text-sm sm:text-lg font-black text-[#1F1726] leading-tight">
+              <div className="text-base sm:text-xl font-black text-[#1F1726] leading-tight">
                 {friendsCount}
               </div>
               <div className="text-[10px] sm:text-xs font-bold text-purple-700/80">
                 Friends
-              </div>
-            </button>
-
-            <button
-              onClick={() => setScreen('my-cards')}
-              className="py-1.5 sm:py-2 rounded-2xl bg-purple-50 hover:bg-purple-100/80 border border-purple-200/70 transition-all"
-            >
-              <div className="text-sm sm:text-lg font-black text-[#1F1726] leading-tight">
-                {totalOwnedCards}
-              </div>
-              <div className="text-[10px] sm:text-xs font-bold text-purple-700/80">
-                Cards
               </div>
             </button>
           </div>
