@@ -253,13 +253,13 @@ export const SettingsView: React.FC = () => {
           {gameSettings.musicEnabled && (
             <div className="flex items-center gap-3 pt-1 border-t border-white/10">
               <span className="text-[11px] font-bold text-purple-200/80 shrink-0">
-                Volume ({Math.round((gameSettings.musicVolume ?? 0.5) * 100)}%)
+                Volume ({Math.round((gameSettings.musicVolume ?? 0.1) * 100)}%)
               </span>
               <input
                 type="range"
                 min={0}
                 max={100}
-                value={Math.round((gameSettings.musicVolume ?? 0.5) * 100)}
+                value={Math.round((gameSettings.musicVolume ?? 0.1) * 100)}
                 onChange={(e) => updateGameSettings({ musicVolume: Number(e.target.value) / 100 })}
                 className="flex-1 accent-fuchsia-500 cursor-pointer"
                 aria-label="Music Volume"

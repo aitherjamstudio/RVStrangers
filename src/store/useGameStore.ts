@@ -24,7 +24,7 @@ export interface GameSettings {
 const DEFAULT_GAME_SETTINGS: GameSettings = {
   soundEnabled: true,
   musicEnabled: true,
-  musicVolume: 0.5,
+  musicVolume: 0.1,
   hapticsEnabled: true,
   cardAnimations: true,
   showTurnTimer: true,

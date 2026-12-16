@@ -64,7 +64,7 @@ export function playClickSound(): void {
       const source = ctx.createBufferSource();
       source.buffer = clickBuffer;
       const gain = ctx.createGain();
-      gain.gain.value = 0.65;
+      gain.gain.value = 0.35;
       source.connect(gain);
       gain.connect(ctx.destination);
       source.start(0);
@@ -76,7 +76,7 @@ export function playClickSound(): void {
   try {
     if (!fallbackAudio) {
       fallbackAudio = new Audio(getClickUrl());
-      fallbackAudio.volume = 0.65;
+      fallbackAudio.volume = 0.35;
     }
     fallbackAudio.currentTime = 0;
     fallbackAudio.play().catch(() => {});
@@ -116,7 +116,7 @@ export function initGlobalClickSound(): () => void {
 function syncBgMusicState(): void {
   if (!bgMusicAudio) return;
   const { gameSettings } = useGameStore.getState();
-  const vol = Math.max(0, Math.min(1, gameSettings.musicVolume ?? 0.5));
+  const vol = Math.max(0, Math.min(1, gameSettings.musicVolume ?? 0.1));
   bgMusicAudio.volume = vol;
 
   if (!gameSettings.musicEnabled || document.hidden) {
