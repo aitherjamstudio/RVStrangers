@@ -1,0 +1,19 @@
+{
+  "name": "RVStrangers",
+  "short_name": "RVStrangers",
+  "description": "Turn-Based Conversation Card Game",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#130624",
+  "theme_color": "#130624",
+  "icons": [
+    {
+      "src": "./site_logo.webp",
+      "sizes": "512x512",
+      "type": "image/webp",
+      "purpose": "any maskable"
+    }
+  ]
+}

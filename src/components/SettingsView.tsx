@@ -1,9 +1,10 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { useGameStore, GameSettings } from '../store/useGameStore';
 import { resolveAvatarUrl } from '../utils/avatars';
 import {
   ArrowLeft,
   Volume2,
+  Music,
   Vibrate,
   Sparkles,
   Timer,
@@ -13,6 +14,7 @@ import {
   LogOut,
   ShieldAlert,
   Share2,
+  Download,
 } from 'lucide-react';
 
 interface SettingToggleRowProps {
@@ -77,6 +79,29 @@ export const SettingsView: React.FC = () => {
     logout,
     showToast,
   } = useGameStore();
+
+  const [canInstallPwa, setCanInstallPwa] = useState(() => Boolean((window as any).__rvInstallPrompt));
+
+  useEffect(() => {
+    const onInstallReady = () => setCanInstallPwa(true);
+    window.addEventListener('rv-install-available', onInstallReady);
+    return () => window.removeEventListener('rv-install-available', onInstallReady);
+  }, []);
+
+  const handleInstallPwa = async () => {
+    const promptEvent = (window as any).__rvInstallPrompt;
+    if (!promptEvent) {
+      showToast('Use your browser menu -> "Add to Home Screen" / "Install App".');
+      return;
+    }
+    promptEvent.prompt();
+    const choice = await promptEvent.userChoice.catch(() => null);
+    if (choice?.outcome === 'accepted') {
+      (window as any).__rvInstallPrompt = null;
+      setCanInstallPwa(false);
+      showToast('Installing RVStrangers...');
+    }
+  };
 
   const handleToggle = (key: keyof GameSettings, label: string) => {
     const next = !gameSettings[key];
@@ -184,10 +209,64 @@ export const SettingsView: React.FC = () => {
         <SettingToggleRow
           icon={<Volume2 className="w-5 h-5" />}
           title="Sound Effects"
-          description="Play audio cues for card draws, reactions & turns"
+          description="Click sounds, card draws, reactions & turn cues"
           enabled={gameSettings.soundEnabled}
           onToggle={() => handleToggle('soundEnabled', 'Sound Effects')}
         />
+        <div className="p-3.5 sm:p-4 rounded-2xl bg-[#1A0D33]/85 border border-white/10 space-y-3">
+          <div
+            onClick={() => handleToggle('musicEnabled', 'Background Music')}
+            className="flex items-center justify-between gap-3 cursor-pointer"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-10 h-10 rounded-xl bg-fuchsia-500/20 border border-fuchsia-400/25 text-fuchsia-200 flex items-center justify-center shrink-0">
+                <Music className="w-5 h-5" />
+              </div>
+              <div className="min-w-0">
+                <h4 className="text-xs sm:text-sm font-extrabold text-white leading-tight">Background Music</h4>
+                <p className="text-[11px] text-purple-200/70 truncate mt-0.5">
+                  Ambient soundtrack while browsing &amp; playing
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={gameSettings.musicEnabled}
+              onClick={(e) => {
+                e.stopPropagation();
+                handleToggle('musicEnabled', 'Background Music');
+              }}
+              className={`relative w-12 h-7 rounded-full transition-colors shrink-0 border ${
+                gameSettings.musicEnabled
+                  ? 'bg-gradient-to-r from-[#34E058] to-[#1EB83D] border-emerald-300/60'
+                  : 'bg-white/10 border-white/15'
+              }`}
+            >
+              <span
+                className={`absolute top-0.5 left-0.5 w-[22px] h-[22px] rounded-full bg-white shadow-md transition-transform ${
+                  gameSettings.musicEnabled ? 'translate-x-5' : 'translate-x-0'
+                }`}
+              />
+            </button>
+          </div>
+          {gameSettings.musicEnabled && (
+            <div className="flex items-center gap-3 pt-1 border-t border-white/10">
+              <span className="text-[11px] font-bold text-purple-200/80 shrink-0">
+                Volume ({Math.round((gameSettings.musicVolume ?? 0.5) * 100)}%)
+              </span>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                value={Math.round((gameSettings.musicVolume ?? 0.5) * 100)}
+                onChange={(e) => updateGameSettings({ musicVolume: Number(e.target.value) / 100 })}
+                className="flex-1 accent-fuchsia-500 cursor-pointer"
+                aria-label="Music Volume"
+              />
+            </div>
+          )}
+        </div>
         <SettingToggleRow
           icon={<Vibrate className="w-5 h-5" />}
           title="Haptic Feedback"
@@ -250,6 +329,29 @@ export const SettingsView: React.FC = () => {
           )}
         </div>
       </div>
+
+      {/* App Installation (PWA) */}
+      {canInstallPwa && (
+        <div className="p-4 rounded-2xl bg-gradient-to-r from-cyan-500/15 via-purple-500/15 to-fuchsia-500/15 border border-cyan-400/35 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-cyan-500/20 border border-cyan-400/30 text-cyan-200 flex items-center justify-center shrink-0">
+              <Download className="w-5 h-5" />
+            </div>
+            <div className="min-w-0">
+              <h4 className="text-xs sm:text-sm font-extrabold text-white">Install RVStrangers App</h4>
+              <p className="text-[11px] text-purple-200/75 truncate mt-0.5">
+                Download for offline assets &amp; full-screen play
+              </p>
+            </div>
+          </div>
+          <button
+            onClick={handleInstallPwa}
+            className="px-3.5 py-2 rounded-xl bg-gradient-to-b from-[#34E058] to-[#1EB83D] border border-white/30 text-white text-xs font-extrabold shadow-sm shrink-0 active:scale-95 transition-all"
+          >
+            Install
+          </button>
+        </div>
+      )}
 
       {/* Account Actions */}
       <div className="pt-1">

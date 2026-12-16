@@ -13,12 +13,14 @@ import { MatchmakingModal } from './components/MatchmakingModal';
 import { StoreView } from './components/StoreView';
 import { BottomNav } from './components/BottomNav';
 import { GameBackground } from './components/GameBackground';
+import { initGlobalClickSound } from './utils/sound';
 
 export const App: React.FC = () => {
   const { currentScreen, toastMessage, initSessionFromD1 } = useGameStore();
 
   useEffect(() => {
     initSessionFromD1();
+    return initGlobalClickSound();
   }, []);
 
   const isFullBleedAuth = currentScreen === 'welcome' || currentScreen === 'profile-setup';

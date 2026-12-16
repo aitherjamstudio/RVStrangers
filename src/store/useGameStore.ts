@@ -13,6 +13,8 @@ const SETTINGS_STORAGE_KEY = 'rvstrangers_game_settings';
 
 export interface GameSettings {
   soundEnabled: boolean;
+  musicEnabled: boolean;
+  musicVolume: number;
   hapticsEnabled: boolean;
   cardAnimations: boolean;
   showTurnTimer: boolean;
@@ -21,6 +23,8 @@ export interface GameSettings {
 
 const DEFAULT_GAME_SETTINGS: GameSettings = {
   soundEnabled: true,
+  musicEnabled: true,
+  musicVolume: 0.5,
   hapticsEnabled: true,
   cardAnimations: true,
   showTurnTimer: true,
