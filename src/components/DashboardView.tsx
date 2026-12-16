@@ -164,46 +164,22 @@ export const DashboardView: React.FC = () => {
             </span>
           )}
 
-          {/* Illustration: Fanned Cards + 3D Globe */}
+          {/* Illustration: Play Online Artwork with Violet-Cyan Glow */}
           <div className="relative w-32 h-24 sm:w-40 sm:h-28 flex items-center justify-center group-hover:scale-105 transition-transform">
-            {/* Fanned mini cards */}
-            <div className="absolute -translate-x-8 -translate-y-1 -rotate-[22deg] w-9 h-12 sm:w-11 sm:h-14 rounded-lg bg-white/95 border border-purple-200 shadow-md flex items-center justify-center text-rose-500 text-xs font-bold">
-              ♥
-            </div>
-            <div className="absolute -translate-x-4 -translate-y-3 -rotate-[10deg] w-9 h-12 sm:w-11 sm:h-14 rounded-lg bg-white/95 border border-purple-200 shadow-md flex items-center justify-center text-slate-700 text-xs font-bold">
-              ♠
-            </div>
-            <div className="absolute translate-x-4 -translate-y-3 rotate-[10deg] w-9 h-12 sm:w-11 sm:h-14 rounded-lg bg-white/95 border border-purple-200 shadow-md flex items-center justify-center text-rose-500 text-xs font-bold">
-              ♦
-            </div>
-            <div className="absolute translate-x-8 -translate-y-1 rotate-[22deg] w-9 h-12 sm:w-11 sm:h-14 rounded-lg bg-white/95 border border-purple-200 shadow-md flex items-center justify-center text-slate-700 text-xs font-bold">
-              ♣
-            </div>
-
-            {/* 3D Shaded Globe */}
-            <svg viewBox="0 0 80 80" className="relative z-10 w-16 h-16 sm:w-20 sm:h-20 drop-shadow-[0_6px_12px_rgba(0,0,0,0.35)]">
-              <defs>
-                <radialGradient id="globeOcean" cx="35%" cy="30%" r="70%">
-                  <stop offset="0%" stopColor="#67E8F9" />
-                  <stop offset="55%" stopColor="#2563EB" />
-                  <stop offset="100%" stopColor="#1E1B4B" />
-                </radialGradient>
-              </defs>
-              <circle cx="40" cy="40" r="32" fill="url(#globeOcean)" stroke="#BAE6FD" strokeWidth="1.5" />
-              {/* Continents */}
-              <path d="M23 22c5-3 12-2 14 3 2 4-3 7-1 11 2 3 6 4 4 9-2 4-8 6-11 3-3-3-2-8-5-11-3-3-5-10-1-15z" fill="#4ADE80" opacity="0.92" />
-              <path d="M46 18c6-2 14 2 16 9 2 6-2 13-7 15-4 2-6-3-9-6-3-3-5-6-3-10 1-3 0-6 3-8z" fill="#34D399" opacity="0.92" />
-              <path d="M47 47c4-2 11 0 12 5 1 5-4 11-9 11-4 0-7-5-6-9 0-3 1-5 3-7z" fill="#4ADE80" opacity="0.9" />
-              {/* Gloss highlight */}
-              <ellipse cx="30" cy="24" rx="11" ry="6" transform="rotate(-25 30 24)" fill="white" opacity="0.28" />
-            </svg>
+            <div className="absolute inset-1 rounded-full bg-gradient-to-tr from-cyan-400/45 via-fuchsia-400/40 to-purple-200/35 blur-xl animate-pulse pointer-events-none" />
+            <div className="absolute w-24 h-24 sm:w-28 sm:h-28 rounded-full border border-cyan-200/25 bg-white/[0.06] pointer-events-none" />
+            <span className="absolute top-1 left-2 text-cyan-200/80 text-xs animate-pulse pointer-events-none">✦</span>
+            <span className="absolute bottom-2 right-2 text-fuchsia-200/80 text-[10px] animate-pulse pointer-events-none">✦</span>
+            <img
+              src={`${baseUrl}app/play_online.webp`}
+              alt="Play Online"
+              className="relative z-10 w-full h-full object-contain drop-shadow-[0_6px_14px_rgba(34,211,238,0.3)] select-none"
+              draggable={false}
+            />
           </div>
 
           <div className="relative z-10 pb-0.5">
             <h3 className="text-lg sm:text-2xl font-black text-white tracking-tight drop-shadow-[0_2px_4px_rgba(0,0,0,0.35)]">Play Online</h3>
-            <p className="text-[11px] sm:text-xs font-semibold text-purple-100/95 mt-0.5 leading-snug">
-              {isGuest ? 'Sign in to play worldwide' : 'Play with people anywhere'}
-            </p>
           </div>
         </div>
 
@@ -220,21 +196,22 @@ export const DashboardView: React.FC = () => {
             </span>
           )}
 
-          {/* Illustration: Play Local Artwork */}
+          {/* Illustration: Play Local Artwork with Warm Gold-Coral Glow */}
           <div className="relative w-32 h-24 sm:w-40 sm:h-28 flex items-center justify-center group-hover:scale-105 transition-transform">
+            <div className="absolute inset-1 rounded-full bg-gradient-to-tr from-amber-200/50 via-yellow-300/35 to-rose-300/40 blur-xl animate-pulse pointer-events-none" />
+            <div className="absolute w-24 h-24 sm:w-28 sm:h-28 rounded-full border border-amber-100/30 bg-white/[0.07] pointer-events-none" />
+            <span className="absolute top-1 right-2 text-amber-100/85 text-xs animate-pulse pointer-events-none">✦</span>
+            <span className="absolute bottom-2 left-2 text-orange-100/80 text-[10px] animate-pulse pointer-events-none">✦</span>
             <img
               src={`${baseUrl}app/play_local.webp`}
               alt="Play Local"
-              className="w-full h-full object-contain drop-shadow-[0_6px_12px_rgba(0,0,0,0.28)] select-none"
+              className="relative z-10 w-full h-full object-contain drop-shadow-[0_6px_14px_rgba(251,191,36,0.32)] select-none"
               draggable={false}
             />
           </div>
 
           <div className="relative z-10 pb-0.5">
             <h3 className="text-lg sm:text-2xl font-black text-white tracking-tight drop-shadow-[0_2px_4px_rgba(0,0,0,0.3)]">Play Local</h3>
-            <p className="text-[11px] sm:text-xs font-semibold text-orange-50/95 mt-0.5 leading-snug">
-              {isGuest ? 'Join nearby game rooms' : 'Play together nearby'}
-            </p>
           </div>
         </div>
       </div>
