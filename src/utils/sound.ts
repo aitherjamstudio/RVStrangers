@@ -6,10 +6,21 @@ let loadingClickBuffer = false;
 let fallbackAudio: HTMLAudioElement | null = null;
 let listenerAttached = false;
 
-function getClickUrl(): string {
+let bgMusicAudio: HTMLAudioElement | null = null;
+let musicInitialized = false;
+let musicUnlockAttached = false;
+
+function getBaseUrl(): string {
   const rawBase = import.meta.env.BASE_URL || './';
-  const baseUrl = rawBase.endsWith('/') ? rawBase : `${rawBase}/`;
-  return `${baseUrl}sound/click.wav`;
+  return rawBase.endsWith('/') ? rawBase : `${rawBase}/`;
+}
+
+function getClickUrl(): string {
+  return `${getBaseUrl()}sound/click.wav`;
+}
+
+function getBgMusicUrl(): string {
+  return `${getBaseUrl()}sound/game%20sound.mp3`;
 }
 
 function ensureAudioContext(): AudioContext | null {
@@ -99,5 +110,79 @@ export function initGlobalClickSound(): () => void {
   return () => {
     document.removeEventListener('pointerdown', onPointerDown, true);
     listenerAttached = false;
+  };
+}
+
+function syncBgMusicState(): void {
+  if (!bgMusicAudio) return;
+  const { gameSettings } = useGameStore.getState();
+  const vol = Math.max(0, Math.min(1, gameSettings.musicVolume ?? 0.5));
+  bgMusicAudio.volume = vol;
+
+  if (!gameSettings.musicEnabled || document.hidden) {
+    bgMusicAudio.pause();
+    return;
+  }
+
+  if (bgMusicAudio.paused) {
+    bgMusicAudio.play().catch(() => {
+      // Will start on first user gesture if browser blocks autoplay
+    });
+  }
+}
+
+export function initBackgroundMusic(): () => void {
+  if (typeof window === 'undefined' || musicInitialized) return () => {};
+  musicInitialized = true;
+
+  bgMusicAudio = new Audio(getBgMusicUrl());
+  bgMusicAudio.loop = true;
+  bgMusicAudio.preload = 'auto';
+
+  const onFirstGesture = () => {
+    syncBgMusicState();
+    if (bgMusicAudio && !bgMusicAudio.paused) {
+      document.removeEventListener('pointerdown', onFirstGesture, true);
+      document.removeEventListener('keydown', onFirstGesture, true);
+      musicUnlockAttached = false;
+    }
+  };
+
+  if (!musicUnlockAttached) {
+    musicUnlockAttached = true;
+    document.addEventListener('pointerdown', onFirstGesture, { passive: true, capture: true });
+    document.addEventListener('keydown', onFirstGesture, { passive: true, capture: true });
+  }
+
+  const onVisibilityChange = () => {
+    syncBgMusicState();
+  };
+  document.addEventListener('visibilitychange', onVisibilityChange);
+
+  const unsubscribe = useGameStore.subscribe((state, prevState) => {
+    if (
+      state.gameSettings.musicEnabled !== prevState.gameSettings.musicEnabled ||
+      state.gameSettings.musicVolume !== prevState.gameSettings.musicVolume
+    ) {
+      syncBgMusicState();
+    }
+  });
+
+  syncBgMusicState();
+
+  return () => {
+    unsubscribe();
+    document.removeEventListener('visibilitychange', onVisibilityChange);
+    if (musicUnlockAttached) {
+      document.removeEventListener('pointerdown', onFirstGesture, true);
+      document.removeEventListener('keydown', onFirstGesture, true);
+      musicUnlockAttached = false;
+    }
+    if (bgMusicAudio) {
+      bgMusicAudio.pause();
+      bgMusicAudio.src = '';
+      bgMusicAudio = null;
+    }
+    musicInitialized = false;
   };
 }

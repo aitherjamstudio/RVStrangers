@@ -1,10 +1,11 @@
-const CACHE_NAME = 'rvstrangers-pwa-v1';
+const CACHE_NAME = 'rvstrangers-pwa-v2';
 const PRECACHE_URLS = [
   './',
   './index.html',
   './manifest.webmanifest',
   './site_logo.webp',
   './sound/click.wav',
+  './sound/game%20sound.mp3',
 ];
 
 self.addEventListener('install', (event) => {
