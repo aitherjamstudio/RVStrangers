@@ -1,7 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useGameStore } from '../store/useGameStore';
 import { api } from '../services/api';
 import { DeckBox3D } from './DeckBox3D';
+import { AeroplaneLoader } from './AeroplaneLoader';
 import { 
   Globe, 
   Users, 
@@ -132,14 +133,20 @@ export const DashboardView: React.FC = () => {
   const [localModalTab, setLocalModalTab] = useState<'join' | 'create'>('join');
   const [localRoomCode, setLocalRoomCode] = useState('');
   const [showOnlineGuestModal, setShowOnlineGuestModal] = useState(false);
+  const [showOnlineLoader, setShowOnlineLoader] = useState(false);
 
   const handlePlayOnline = () => {
     if (isGuest) {
       setShowOnlineGuestModal(true);
     } else {
-      setScreen('matchmaking');
+      setShowOnlineLoader(true);
     }
   };
+
+  const handleOnlineTakeoffComplete = useCallback(() => {
+    setShowOnlineLoader(false);
+    setScreen('matchmaking');
+  }, [setScreen]);
 
   const handleOpenLocalModal = () => {
     showToast('Local room hosting and joining will be enabled when real-time room support is connected.');
@@ -319,6 +326,11 @@ export const DashboardView: React.FC = () => {
           </div>
         </div>
       </div>
+
+      {/* 3-Second 3D Aeroplane Flight Loader for Play Online */}
+      {showOnlineLoader && (
+        <AeroplaneLoader durationMs={3000} onComplete={handleOnlineTakeoffComplete} />
+      )}
 
       {/* Modal: Online Play Restriction for Guests */}
       {showOnlineGuestModal && (
