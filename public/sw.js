@@ -1,10 +1,10 @@
-const CACHE_NAME = 'rvstrangers-pwa-v2';
+const CACHE_NAME = 'rvstrangers-pwa-v3';
 const PRECACHE_URLS = [
   './',
   './index.html',
   './manifest.webmanifest',
   './site_logo.webp',
-  './sound/click.wav',
+  './sound/click%20sound%20default.mp3',
   './sound/game%20sound.mp3',
 ];
 

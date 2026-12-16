@@ -16,7 +16,7 @@ function getBaseUrl(): string {
 }
 
 function getClickUrl(): string {
-  return `${getBaseUrl()}sound/click.wav`;
+  return `${getBaseUrl()}sound/click%20sound%20default.mp3`;
 }
 
 function getBgMusicUrl(): string {
