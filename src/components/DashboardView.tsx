@@ -79,6 +79,8 @@ export const DashboardView: React.FC = () => {
   const [friends, setFriends] = useState<any[]>([]);
   const [spotlightDecks, setSpotlightDecks] = useState<SpotlightDeck[]>(SPOTLIGHT_DECKS);
   const [deckIndex, setDeckIndex] = useState(() => Math.floor(Math.random() * SPOTLIGHT_DECKS.length));
+  const rawBase = import.meta.env.BASE_URL || './';
+  const baseUrl = rawBase.endsWith('/') ? rawBase : `${rawBase}/`;
 
   useEffect(() => {
     if (token) {
@@ -218,31 +220,14 @@ export const DashboardView: React.FC = () => {
             </span>
           )}
 
-          {/* Illustration: Friends Group + Fanned Heart Cards */}
+          {/* Illustration: Play Local Artwork */}
           <div className="relative w-32 h-24 sm:w-40 sm:h-28 flex items-center justify-center group-hover:scale-105 transition-transform">
-            {/* Group of 4 cute rounded avatars */}
-            <div className="flex items-end justify-center -space-x-2 mb-3">
-              <div className="w-8 h-9 sm:w-9 sm:h-10 rounded-full bg-gradient-to-b from-amber-300 to-amber-500 border-2 border-white shadow-md flex items-center justify-center text-sm sm:text-base">
-                🧑🏽
-              </div>
-              <div className="w-9 h-10 sm:w-10 sm:h-11 rounded-full bg-gradient-to-b from-sky-300 to-blue-500 border-2 border-white shadow-md flex items-center justify-center text-base sm:text-lg -translate-y-2">
-                👦🏻
-              </div>
-              <div className="w-9 h-10 sm:w-10 sm:h-11 rounded-full bg-gradient-to-b from-rose-300 to-pink-500 border-2 border-white shadow-md flex items-center justify-center text-base sm:text-lg -translate-y-2">
-                👩🏼
-              </div>
-              <div className="w-8 h-9 sm:w-9 sm:h-10 rounded-full bg-gradient-to-b from-violet-300 to-purple-600 border-2 border-white shadow-md flex items-center justify-center text-sm sm:text-base">
-                🧔🏾
-              </div>
-            </div>
-            {/* Fanned cards in front */}
-            <div className="absolute bottom-0 flex items-center justify-center">
-              <div className="w-7 h-10 sm:w-8 sm:h-11 -rotate-[14deg] translate-x-1 rounded-lg bg-gradient-to-b from-rose-400 to-red-500 border-2 border-white shadow-md" />
-              <div className="relative z-10 w-8 h-11 sm:w-9 sm:h-12 rounded-lg bg-gradient-to-b from-sky-400 to-blue-600 border-2 border-white shadow-lg flex items-center justify-center text-rose-500 text-sm">
-                ❤️
-              </div>
-              <div className="w-7 h-10 sm:w-8 sm:h-11 rotate-[14deg] -translate-x-1 rounded-lg bg-gradient-to-b from-amber-300 to-orange-500 border-2 border-white shadow-md" />
-            </div>
+            <img
+              src={`${baseUrl}app/play_local.webp`}
+              alt="Play Local"
+              className="w-full h-full object-contain drop-shadow-[0_6px_12px_rgba(0,0,0,0.28)] select-none"
+              draggable={false}
+            />
           </div>
 
           <div className="relative z-10 pb-0.5">
