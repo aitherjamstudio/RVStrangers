@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useGameStore } from '../store/useGameStore';
 import { api } from '../services/api';
 import { DeckBox3D } from './DeckBox3D';
+import { DeckBoxThumbnail3D } from './DeckBoxThumbnail3D';
 import { DiamondIcon } from './DiamondIcon';
 import {
   ArrowLeft,
@@ -408,19 +409,16 @@ export const MyCardsView: React.FC = () => {
                 </span>
               </div>
 
-              {/* Center visual */}
-              {deck.textureUrl ? (
-                <img
-                  src={deck.textureUrl}
+              {/* Center visual: Real 3D deck box rendered with its texture */}
+              <div className="relative flex-1 w-full flex items-center justify-center min-h-0 py-1 group-hover:scale-105 transition-transform">
+                <DeckBoxThumbnail3D
+                  modelUrl={deck.modelUrl}
+                  textureUrl={deck.textureUrl}
+                  fallbackIcon={deck.icon}
                   alt={deck.title}
-                  className="absolute inset-0 w-full h-full object-cover opacity-90 group-hover:scale-105 transition-transform"
-                  draggable={false}
+                  className="w-full h-full object-contain"
                 />
-              ) : (
-                <span className="text-4xl sm:text-5xl drop-shadow-[0_6px_12px_rgba(0,0,0,0.45)] group-hover:scale-110 transition-transform">
-                  {deck.icon}
-                </span>
-              )}
+              </div>
 
               {/* Bottom Title Overlay */}
               <div className="relative z-10 w-full rounded-lg bg-gradient-to-t from-black/85 via-black/60 to-transparent px-1.5 pt-4 pb-1 -mx-2 -mb-2">
