@@ -66,8 +66,8 @@ export const App: React.FC = () => {
           {currentScreen === 'home' && <HomeRoomView />}
         </main>
 
-        {/* Global Persistent Navigation (Present across in-app pages: Play, My Cards, Store, Profile) */}
-        {currentScreen !== 'welcome' && currentScreen !== 'profile-setup' && <BottomNav />}
+        {/* Global Persistent Navigation (Hidden on auth screens and full-screen 3D Home) */}
+        {currentScreen !== 'welcome' && currentScreen !== 'profile-setup' && currentScreen !== 'home' && <BottomNav />}
 
         {/* Global Toast Notification */}
         {toastMessage && (

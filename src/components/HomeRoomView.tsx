@@ -1,10 +1,32 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { Loader2, Sun, Sparkles, Flame, RotateCcw, Plus, X, Layers } from 'lucide-react';
+import {
+  Loader2,
+  Sun,
+  Sparkles,
+  Flame,
+  RotateCcw,
+  Plus,
+  LogOut,
+  Shirt,
+  Layers,
+  Eye,
+  Footprints,
+  Camera,
+  ChevronUp,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Trash2,
+  Check,
+  X,
+} from 'lucide-react';
+import { useGameStore } from '../store/useGameStore';
 
 type LightPresetId = 'cozy' | 'daylight' | 'neon';
+type SlotCategory = 'all' | 'seating' | 'tables' | 'decor' | 'lighting' | 'walls';
 
 interface LightPreset {
   id: LightPresetId;
@@ -82,21 +104,151 @@ const LIGHT_PRESETS: Record<LightPresetId, LightPreset> = {
   },
 };
 
-function formatSlotLabel(slotName: string): string {
-  return slotName
-    .replace(/^SLOT_/, '')
-    .replace(/_/g, ' ')
-    .replace(/\b\w/g, (c) => c.toUpperCase());
+interface SlotMeta {
+  name: string;
+  label: string;
+  category: Exclude<SlotCategory, 'all'>;
+  emoji: string;
+  defaultItemName: string;
+  worldPos: THREE.Vector3;
+  worldQuat: THREE.Quaternion;
+}
+
+interface ProjectedSlot {
+  name: string;
+  label: string;
+  x: number;
+  y: number;
+  visible: boolean;
+}
+
+interface CharacterDressState {
+  outfit: string;
+  topColor: string;
+  bottomColor: string;
+  headwear: string;
+  accessory: string;
+}
+
+const DEFAULT_DRESS: CharacterDressState = {
+  outfit: 'Cozy Lounge',
+  topColor: '#9D50FF',
+  bottomColor: '#1E293B',
+  headwear: 'None',
+  accessory: 'Round Glasses',
+};
+
+function classifySlot(slotName: string): { label: string; category: Exclude<SlotCategory, 'all'>; emoji: string; defaultItemName: string } {
+  const n = slotName.toLowerCase();
+  if (n.includes('sofa')) return { label: 'Sofa', category: 'seating', emoji: '🛋️', defaultItemName: 'Modern Linen Sofa' };
+  if (n.includes('chair')) return { label: `Chair ${slotName.slice(-2)}`, category: 'seating', emoji: '🪑', defaultItemName: 'Accent Lounge Chair' };
+  if (n.includes('desk')) return { label: 'Card Table', category: 'tables', emoji: '🪵', defaultItemName: 'Card Play Table' };
+  if (n.includes('side_table')) return { label: `Side Table ${slotName.slice(-2)}`, category: 'tables', emoji: '☕', defaultItemName: 'Oak Side Table' };
+  if (n.includes('cupboard')) return { label: 'Cupboard', category: 'tables', emoji: '🗄️', defaultItemName: 'Oak Storage Console' };
+  if (n.includes('plant')) return { label: `Plant ${slotName.slice(-2)}`, category: 'decor', emoji: '🪴', defaultItemName: 'Fiddle Leaf Fig' };
+  if (n.includes('lamp')) return { label: `Floor Lamp ${slotName.slice(-2)}`, category: 'lighting', emoji: '💡', defaultItemName: 'Warm Arc Lamp' };
+  if (n.includes('ceiling_light')) return { label: 'Pendant Light', category: 'lighting', emoji: '✨', defaultItemName: 'Sculptural Ring Light' };
+  if (n.includes('wall_art')) return { label: `Wall Art ${slotName.slice(-2)}`, category: 'walls', emoji: '🖼️', defaultItemName: 'Abstract Canvas' };
+  return { label: slotName.replace(/^SLOT_/, ''), category: 'decor', emoji: '📦', defaultItemName: 'Room Decor' };
+}
+
+function createPlaceholderMesh(slotName: string): THREE.Group {
+  const group = new THREE.Group();
+  const n = slotName.toLowerCase();
+  const woodMat = new THREE.MeshStandardMaterial({ color: 0xb6895b, roughness: 0.45 });
+  const fabricMat = new THREE.MeshStandardMaterial({ color: 0xe6dfd5, roughness: 0.85 });
+  const darkMat = new THREE.MeshStandardMaterial({ color: 0x26262b, roughness: 0.4, metalness: 0.5 });
+  const leafMat = new THREE.MeshStandardMaterial({ color: 0x4b7f47, roughness: 0.7 });
+
+  if (n.includes('sofa')) {
+    const base = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.38, 0.82), fabricMat);
+    base.position.y = 0.22;
+    const back = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.42, 0.18), fabricMat);
+    back.position.set(0, 0.56, -0.32);
+    const armL = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.52, 0.82), fabricMat);
+    armL.position.set(-0.87, 0.32, 0);
+    const armR = armL.clone();
+    armR.position.x = 0.87;
+    group.add(base, back, armL, armR);
+  } else if (n.includes('chair')) {
+    const seat = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.1, 0.55), fabricMat);
+    seat.position.y = 0.44;
+    const back = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.42, 0.08), fabricMat);
+    back.position.set(0, 0.68, -0.23);
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.42, 8), woodMat);
+    leg.position.y = 0.21;
+    group.add(seat, back, leg);
+  } else if (n.includes('plant')) {
+    const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.16, 0.36, 12), fabricMat);
+    pot.position.y = 0.18;
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.04, 0.7, 8), woodMat);
+    stem.position.y = 0.62;
+    const crown1 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.28, 0), leafMat);
+    crown1.position.y = 0.96;
+    const crown2 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.2, 0), leafMat);
+    crown2.position.set(0.12, 0.78, 0.08);
+    group.add(pot, stem, crown1, crown2);
+  } else if (n.includes('lamp')) {
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.2, 0.04, 12), darkMat);
+    base.position.y = 0.02;
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.45, 8), darkMat);
+    pole.position.y = 0.74;
+    const shadeMat = new THREE.MeshStandardMaterial({
+      color: 0xfff0d6,
+      emissive: 0xffd296,
+      emissiveIntensity: 1.4,
+      roughness: 0.5,
+    });
+    const shade = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.22, 0.24, 12), shadeMat);
+    shade.position.y = 1.48;
+    group.add(base, pole, shade);
+  } else if (n.includes('wall_art')) {
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(0.85, 1.05, 0.04), woodMat);
+    const canvas = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.95, 0.05), fabricMat);
+    group.add(frame, canvas);
+  } else if (n.includes('side_table') || n.includes('cupboard')) {
+    const w = n.includes('cupboard') ? 1.1 : 0.48;
+    const h = n.includes('cupboard') ? 0.78 : 0.52;
+    const d = n.includes('cupboard') ? 0.42 : 0.48;
+    const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), woodMat);
+    body.position.y = h / 2;
+    group.add(body);
+  } else {
+    const box = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.35, 0.35), woodMat);
+    box.position.y = 0.175;
+    group.add(box);
+  }
+
+  return group;
 }
 
 export const HomeRoomView: React.FC = () => {
+  const { setScreen, showToast } = useGameStore();
   const mountRef = useRef<HTMLDivElement>(null);
+
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [preset, setPreset] = useState<LightPresetId>('cozy');
-  const [showSlots, setShowSlots] = useState(false);
+  const [showSlotsDrawer, setShowSlotsDrawer] = useState(true);
+  const [showSlotRings, setShowSlotRings] = useState(true);
+  const [activeCategory, setActiveCategory] = useState<SlotCategory>('all');
+  const [slotsMeta, setSlotsMeta] = useState<SlotMeta[]>([]);
   const [selectedSlot, setSelectedSlot] = useState<string | null>(null);
-  const [slotCount, setSlotCount] = useState(0);
+  const [placedSlots, setPlacedSlots] = useState<Record<string, boolean>>({});
+  const [projectedSlots, setProjectedSlots] = useState<ProjectedSlot[]>([]);
+  const [moveMode, setMoveMode] = useState<'orbit' | 'walk'>('orbit');
+  const [viewIndex, setViewIndex] = useState(0);
+
+  // Character dress customization state
+  const [showDressModal, setShowDressModal] = useState(false);
+  const [dress, setDress] = useState<CharacterDressState>(() => {
+    try {
+      const saved = localStorage.getItem('rvstrangers_character_dress');
+      return saved ? { ...DEFAULT_DRESS, ...JSON.parse(saved) } : DEFAULT_DRESS;
+    } catch {
+      return DEFAULT_DRESS;
+    }
+  });
 
   const sceneRefs = useRef<{
     scene: THREE.Scene;
@@ -111,9 +263,29 @@ export const HomeRoomView: React.FC = () => {
     downlightMaterials: THREE.MeshStandardMaterial[];
     slotMarkersGroup: THREE.Group;
     slotMeshes: THREE.Mesh[];
+    placedGroup: THREE.Group;
+    roomBounds: { center: THREE.Vector3; size: THREE.Vector3; min: THREE.Vector3; max: THREE.Vector3 } | null;
     defaultCamPos: THREE.Vector3;
     defaultTarget: THREE.Vector3;
   } | null>(null);
+
+  const slotsMetaRef = useRef<SlotMeta[]>([]);
+  slotsMetaRef.current = slotsMeta;
+  const activeCategoryRef = useRef<SlotCategory>('all');
+  activeCategoryRef.current = activeCategory;
+
+  const filteredSlots = useMemo(
+    () =>
+      activeCategory === 'all'
+        ? slotsMeta
+        : slotsMeta.filter((s) => s.category === activeCategory),
+    [slotsMeta, activeCategory]
+  );
+
+  const occupiedCount = useMemo(
+    () => Object.values(placedSlots).filter(Boolean).length,
+    [placedSlots]
+  );
 
   useEffect(() => {
     const container = mountRef.current;
@@ -137,7 +309,7 @@ export const HomeRoomView: React.FC = () => {
       0.05,
       80
     );
-    camera.position.set(0, 1.5, 2.5);
+    camera.position.set(0, 1.5, 2.8);
 
     const renderer = new THREE.WebGLRenderer({
       antialias: true,
@@ -159,7 +331,6 @@ export const HomeRoomView: React.FC = () => {
     controls.minPolarAngle = Math.PI * 0.2;
     controls.maxPolarAngle = Math.PI * 0.66;
 
-    // Room lighting rig
     const ambient = new THREE.AmbientLight(initial.ambientColor, initial.ambientIntensity);
     scene.add(ambient);
 
@@ -194,11 +365,12 @@ export const HomeRoomView: React.FC = () => {
 
     const downlightMaterials: THREE.MeshStandardMaterial[] = [];
     const slotMarkersGroup = new THREE.Group();
-    slotMarkersGroup.visible = false;
     scene.add(slotMarkersGroup);
+    const placedGroup = new THREE.Group();
+    scene.add(placedGroup);
     const slotMeshes: THREE.Mesh[] = [];
 
-    const defaultCamPos = new THREE.Vector3(0, 1.5, 2.5);
+    const defaultCamPos = new THREE.Vector3(0, 1.5, 2.8);
     const defaultTarget = new THREE.Vector3(0, 1.3, 0);
 
     sceneRefs.current = {
@@ -214,6 +386,8 @@ export const HomeRoomView: React.FC = () => {
       downlightMaterials,
       slotMarkersGroup,
       slotMeshes,
+      placedGroup,
+      roomBounds: null,
       defaultCamPos,
       defaultTarget,
     };
@@ -221,12 +395,12 @@ export const HomeRoomView: React.FC = () => {
     const loader = new GLTFLoader();
     let isDisposed = false;
 
-    const ringGeo = new THREE.RingGeometry(0.12, 0.17, 24);
+    const ringGeo = new THREE.RingGeometry(0.18, 0.25, 28);
     const ringMat = new THREE.MeshBasicMaterial({
-      color: 0x38e1ff,
+      color: 0xa855f7,
       side: THREE.DoubleSide,
       transparent: true,
-      opacity: 0.9,
+      opacity: 0.85,
     });
 
     loader.load(
@@ -241,6 +415,15 @@ export const HomeRoomView: React.FC = () => {
         const size = box.getSize(new THREE.Vector3());
         const maxSpan = Math.max(size.x, size.z, 1);
 
+        if (sceneRefs.current) {
+          sceneRefs.current.roomBounds = {
+            center: center.clone(),
+            size: size.clone(),
+            min: box.min.clone(),
+            max: box.max.clone(),
+          };
+        }
+
         ceilingLight.position.set(center.x, box.max.y - size.y * 0.14, center.z);
         ceilingLight.distance = maxSpan * 2.5;
 
@@ -253,20 +436,31 @@ export const HomeRoomView: React.FC = () => {
 
         sun.position.set(center.x + size.x * 0.6, box.max.y + 3, center.z - size.z * 0.6);
 
-        let detectedSlots = 0;
+        const collectedSlots: SlotMeta[] = [];
         room.traverse((child) => {
           if (child.name.startsWith('SLOT_')) {
-            detectedSlots++;
             const worldPos = new THREE.Vector3();
+            const worldQuat = new THREE.Quaternion();
             child.getWorldPosition(worldPos);
+            child.getWorldQuaternion(worldQuat);
+
+            const info = classifySlot(child.name);
+            collectedSlots.push({
+              name: child.name,
+              label: info.label,
+              category: info.category,
+              emoji: info.emoji,
+              defaultItemName: info.defaultItemName,
+              worldPos: worldPos.clone(),
+              worldQuat: worldQuat.clone(),
+            });
+
             const marker = new THREE.Mesh(ringGeo, ringMat.clone());
             marker.position.copy(worldPos);
-            marker.position.y += 0.04;
+            marker.position.y += 0.03;
             if (!child.name.includes('wall_art')) {
               marker.rotation.x = -Math.PI / 2;
             } else {
-              const worldQuat = new THREE.Quaternion();
-              child.getWorldQuaternion(worldQuat);
               marker.quaternion.copy(worldQuat);
             }
             marker.userData.slotName = child.name;
@@ -295,9 +489,9 @@ export const HomeRoomView: React.FC = () => {
             }
           }
         });
-        setSlotCount(detectedSlots);
 
-        // Reference view: standing near front wall looking toward back window
+        setSlotsMeta(collectedSlots);
+
         defaultTarget.set(center.x, box.min.y + size.y * 0.43, center.z - size.z * 0.12);
         defaultCamPos.set(
           center.x,
@@ -322,7 +516,6 @@ export const HomeRoomView: React.FC = () => {
       }
     );
 
-    // Tap raycasting for slot markers
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
     let pointerDownPos = { x: 0, y: 0 };
@@ -334,7 +527,7 @@ export const HomeRoomView: React.FC = () => {
     const onPointerUp = (e: PointerEvent) => {
       if (!slotMarkersGroup.visible || slotMeshes.length === 0) return;
       const dist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
-      if (dist > 8) return; // Ignore drags
+      if (dist > 8) return;
 
       const rect = renderer.domElement.getBoundingClientRect();
       pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
@@ -345,10 +538,6 @@ export const HomeRoomView: React.FC = () => {
       if (hits.length > 0) {
         const slotName = hits[0].object.userData.slotName as string;
         setSelectedSlot(slotName);
-        slotMeshes.forEach((m) => {
-          const mat = m.material as THREE.MeshBasicMaterial;
-          mat.color.setHex(m.userData.slotName === slotName ? 0xec4899 : 0x38e1ff);
-        });
       }
     };
 
@@ -356,10 +545,41 @@ export const HomeRoomView: React.FC = () => {
     renderer.domElement.addEventListener('pointerup', onPointerUp);
 
     let animId = 0;
+    let frameTick = 0;
+    const tmpVec = new THREE.Vector3();
+
     const animate = () => {
       animId = requestAnimationFrame(animate);
       controls.update();
       renderer.render(scene, camera);
+
+      // Project 3D slots to 2D screen badges every 2 frames
+      frameTick++;
+      if (frameTick % 2 === 0 && slotsMetaRef.current.length > 0) {
+        const w = renderer.domElement.clientWidth;
+        const h = renderer.domElement.clientHeight;
+        const cat = activeCategoryRef.current;
+        const nextProjected: ProjectedSlot[] = slotsMetaRef.current
+          .filter((s) => cat === 'all' || s.category === cat)
+          .slice(0, 8) // Keep floating badges uncluttered on mobile
+          .map((s) => {
+            tmpVec.copy(s.worldPos);
+            tmpVec.y += s.name.includes('wall_art') ? 0.0 : 0.28;
+            tmpVec.project(camera);
+            const inFront = tmpVec.z < 1 && tmpVec.z > -1;
+            const x = (tmpVec.x * 0.5 + 0.5) * w;
+            const y = (-tmpVec.y * 0.5 + 0.5) * h;
+            const insideBounds = x > 32 && x < w - 32 && y > 170 && y < h - 110;
+            return {
+              name: s.name,
+              label: s.label,
+              x,
+              y,
+              visible: inFront && insideBounds,
+            };
+          });
+        setProjectedSlots(nextProjected);
+      }
     };
     animate();
 
@@ -392,7 +612,7 @@ export const HomeRoomView: React.FC = () => {
     };
   }, []);
 
-  // Apply lighting preset dynamically
+  // Lighting preset updates
   useEffect(() => {
     const refs = sceneRefs.current;
     if (!refs) return;
@@ -400,41 +620,130 @@ export const HomeRoomView: React.FC = () => {
 
     refs.scene.background = new THREE.Color(cfg.bgColor);
     refs.renderer.toneMappingExposure = cfg.exposure;
-
     refs.ambient.color.setHex(cfg.ambientColor);
     refs.ambient.intensity = cfg.ambientIntensity;
-
     refs.hemi.color.setHex(cfg.hemiSky);
     refs.hemi.groundColor.setHex(cfg.hemiGround);
     refs.hemi.intensity = cfg.hemiIntensity;
-
     refs.sun.color.setHex(cfg.sunColor);
     refs.sun.intensity = cfg.sunIntensity;
-
     refs.ceilingLight.color.setHex(cfg.ceilingColor);
     refs.ceilingLight.intensity = cfg.ceilingIntensity;
-
     refs.accentLight.color.setHex(cfg.accentColor);
     refs.accentLight.intensity = cfg.accentIntensity;
-
     refs.downlightMaterials.forEach((m) => {
       m.emissive.setHex(cfg.emissiveColor);
       m.emissiveIntensity = cfg.emissiveIntensity;
     });
   }, [preset]);
 
-  // Toggle 3D slot markers visibility
+  // Toggle 3D slot ring visibility & highlight selected slot
   useEffect(() => {
     const refs = sceneRefs.current;
     if (!refs) return;
-    refs.slotMarkersGroup.visible = showSlots;
-    if (!showSlots) {
-      setSelectedSlot(null);
-      refs.slotMeshes.forEach((m) => {
-        (m.material as THREE.MeshBasicMaterial).color.setHex(0x38e1ff);
-      });
+    refs.slotMarkersGroup.visible = showSlotRings;
+    refs.slotMeshes.forEach((m) => {
+      const slotName = m.userData.slotName as string;
+      const meta = slotsMeta.find((s) => s.name === slotName);
+      const matchesCat = activeCategory === 'all' || meta?.category === activeCategory;
+      m.visible = matchesCat;
+      const mat = m.material as THREE.MeshBasicMaterial;
+      mat.color.setHex(slotName === selectedSlot ? 0x38e1ff : 0xa855f7);
+    });
+  }, [showSlotRings, selectedSlot, activeCategory, slotsMeta]);
+
+  // Sync placed placeholder 3D items into slots
+  useEffect(() => {
+    const refs = sceneRefs.current;
+    if (!refs) return;
+    while (refs.placedGroup.children.length > 0) {
+      refs.placedGroup.remove(refs.placedGroup.children[0]);
     }
-  }, [showSlots]);
+    slotsMeta.forEach((slot) => {
+      if (placedSlots[slot.name]) {
+        const mesh = createPlaceholderMesh(slot.name);
+        mesh.position.copy(slot.worldPos);
+        mesh.quaternion.copy(slot.worldQuat);
+        refs.placedGroup.add(mesh);
+      }
+    });
+  }, [placedSlots, slotsMeta]);
+
+  const handleTogglePlaceSlot = (slotName: string) => {
+    setPlacedSlots((prev) => {
+      const next = !prev[slotName];
+      const info = classifySlot(slotName);
+      showToast(next ? `Placed ${info.defaultItemName} in ${info.label}` : `Removed item from ${info.label}`);
+      return { ...prev, [slotName]: next };
+    });
+  };
+
+  const handleLookStep = (yawDelta: number, pitchDelta: number) => {
+    const refs = sceneRefs.current;
+    if (!refs) return;
+    const offset = refs.camera.position.clone().sub(refs.controls.target);
+    const spherical = new THREE.Spherical().setFromVector3(offset);
+    spherical.theta += yawDelta;
+    spherical.phi = Math.max(Math.PI * 0.2, Math.min(Math.PI * 0.66, spherical.phi + pitchDelta));
+    offset.setFromSpherical(spherical);
+    refs.camera.position.copy(refs.controls.target).add(offset);
+    refs.controls.update();
+  };
+
+  const handleMoveStep = (forward: number, strafe: number) => {
+    const refs = sceneRefs.current;
+    if (!refs || !refs.roomBounds) return;
+    const dir = new THREE.Vector3();
+    refs.camera.getWorldDirection(dir);
+    dir.y = 0;
+    dir.normalize();
+    const right = new THREE.Vector3().crossVectors(dir, new THREE.Vector3(0, 1, 0)).normalize();
+
+    const delta = dir.multiplyScalar(forward).add(right.multiplyScalar(strafe));
+    const nextCam = refs.camera.position.clone().add(delta);
+    const b = refs.roomBounds;
+    // Clamp inside room walls
+    nextCam.x = Math.max(b.min.x + 0.6, Math.min(b.max.x - 0.6, nextCam.x));
+    nextCam.z = Math.max(b.min.z + 0.6, Math.min(b.max.z - 0.6, nextCam.z));
+    const applied = nextCam.clone().sub(refs.camera.position);
+    refs.camera.position.copy(nextCam);
+    refs.controls.target.add(applied);
+    refs.controls.update();
+  };
+
+  const handleCycleView = () => {
+    const refs = sceneRefs.current;
+    if (!refs || !refs.roomBounds) return;
+    const { center, size, min, max } = refs.roomBounds;
+    const views = [
+      {
+        name: 'Room View',
+        pos: new THREE.Vector3(center.x, min.y + size.y * 0.46, max.z - size.z * 0.12),
+        target: new THREE.Vector3(center.x, min.y + size.y * 0.43, center.z - size.z * 0.12),
+      },
+      {
+        name: 'Table View',
+        pos: new THREE.Vector3(center.x, min.y + size.y * 0.42, center.z + 1.55),
+        target: new THREE.Vector3(center.x, min.y + 0.45, center.z + 0.15),
+      },
+      {
+        name: 'Fireplace',
+        pos: new THREE.Vector3(center.x + 1.3, min.y + size.y * 0.45, center.z + 0.4),
+        target: new THREE.Vector3(min.x + 0.4, min.y + 1.0, center.z),
+      },
+      {
+        name: 'Window',
+        pos: new THREE.Vector3(center.x, min.y + size.y * 0.46, center.z + 0.6),
+        target: new THREE.Vector3(center.x, min.y + 1.4, min.z + 0.2),
+      },
+    ];
+    const nextIdx = (viewIndex + 1) % views.length;
+    setViewIndex(nextIdx);
+    refs.camera.position.copy(views[nextIdx].pos);
+    refs.controls.target.copy(views[nextIdx].target);
+    refs.controls.update();
+    showToast(`Camera: ${views[nextIdx].name}`);
+  };
 
   const handleResetView = () => {
     const refs = sceneRefs.current;
@@ -442,89 +751,456 @@ export const HomeRoomView: React.FC = () => {
     refs.camera.position.copy(refs.defaultCamPos);
     refs.controls.target.copy(refs.defaultTarget);
     refs.controls.update();
+    setViewIndex(0);
   };
 
+  const handleSaveDress = () => {
+    localStorage.setItem('rvstrangers_character_dress', JSON.stringify(dress));
+    setShowDressModal(false);
+    showToast(`Saved ${dress.outfit} character style!`);
+  };
+
+  const selectedSlotMeta = slotsMeta.find((s) => s.name === selectedSlot);
+
   return (
-    <div className="fixed inset-0 z-0 w-full h-[100dvh] overflow-hidden bg-[#120621]">
+    <div className="fixed inset-0 z-0 w-full h-[100dvh] overflow-hidden bg-[#120621] select-none">
       {/* Full-bleed 3D Room Canvas */}
       <div ref={mountRef} className="w-full h-full touch-none" />
 
-      {/* In-Canvas Floating Lighting & Camera Controls (below TopNav) */}
-      <div className="fixed top-[72px] sm:top-[80px] right-3 sm:right-5 z-20 flex items-center gap-1.5 pointer-events-auto">
-        {([
-          { id: 'cozy', label: 'Cozy', Icon: Flame },
-          { id: 'daylight', label: 'Day', Icon: Sun },
-          { id: 'neon', label: 'Neon', Icon: Sparkles },
-        ] as const).map(({ id, label, Icon }) => {
-          const active = preset === id;
-          return (
+      {/* Projected 3D Floating Slot '+' Badges */}
+      {showSlotRings && !isLoading && (
+        <div className="fixed inset-0 z-10 pointer-events-none overflow-hidden">
+          {projectedSlots.map((p) =>
+            p.visible ? (
+              <button
+                key={p.name}
+                onClick={() => setSelectedSlot(p.name)}
+                style={{ left: `${p.x}px`, top: `${p.y}px` }}
+                className="absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center gap-0.5 pointer-events-auto group"
+              >
+                <span className="px-1.5 py-0.5 rounded-md bg-[#130824]/85 border border-white/20 text-[9px] font-bold text-white whitespace-nowrap shadow">
+                  {p.label}
+                </span>
+                <span
+                  className={`w-6 h-6 rounded-full flex items-center justify-center border-2 shadow-lg transition-transform group-hover:scale-110 ${
+                    selectedSlot === p.name
+                      ? 'bg-gradient-to-br from-[#38E1FF] to-[#EC4899] border-white scale-110'
+                      : placedSlots[p.name]
+                        ? 'bg-emerald-500/90 border-white/80'
+                        : 'bg-gradient-to-br from-[#7C3AED] to-[#38E1FF] border-white/75'
+                  }`}
+                >
+                  {placedSlots[p.name] ? (
+                    <Check className="w-3.5 h-3.5 text-white" />
+                  ) : (
+                    <Plus className="w-3.5 h-3.5 text-white" />
+                  )}
+                </span>
+              </button>
+            ) : null
+          )}
+        </div>
+      )}
+
+      {/* Top Action Strip (Below TopNav): Exit Home, Slots Toggle, Character Dress, Lighting */}
+      <div className="fixed top-[66px] sm:top-[74px] inset-x-3 sm:inset-x-5 z-20 flex items-center justify-between gap-1.5 pointer-events-none">
+        <div className="flex items-center gap-1.5 pointer-events-auto">
+          <button
+            onClick={() => setScreen('dashboard')}
+            className="px-2.5 py-1.5 rounded-full bg-rose-500/85 hover:bg-rose-500 text-white border border-white/30 text-[11px] font-extrabold flex items-center gap-1 shadow-lg backdrop-blur-md transition-all active:scale-95"
+          >
+            <LogOut className="w-3.5 h-3.5" />
+            <span>Exit Home</span>
+          </button>
+
+          <button
+            onClick={() => setShowSlotsDrawer((v) => !v)}
+            className={`px-2.5 py-1.5 rounded-full text-[11px] font-extrabold flex items-center gap-1 border backdrop-blur-md shadow-lg transition-all ${
+              showSlotsDrawer
+                ? 'bg-gradient-to-r from-[#38E1FF] to-[#9D50FF] text-white border-white/40'
+                : 'bg-[#140724]/75 text-purple-100 border-white/15'
+            }`}
+          >
+            <Layers className="w-3.5 h-3.5" />
+            <span>Slots</span>
+          </button>
+
+          <button
+            onClick={() => setShowDressModal(true)}
+            className="px-2.5 py-1.5 rounded-full bg-[#140724]/75 hover:bg-[#1E0B38]/90 text-amber-200 border border-amber-300/35 text-[11px] font-extrabold flex items-center gap-1 shadow-lg backdrop-blur-md transition-all active:scale-95"
+          >
+            <Shirt className="w-3.5 h-3.5" />
+            <span>Dress</span>
+          </button>
+        </div>
+
+        <div className="flex items-center gap-1 pointer-events-auto">
+          {([
+            { id: 'cozy', Icon: Flame },
+            { id: 'daylight', Icon: Sun },
+            { id: 'neon', Icon: Sparkles },
+          ] as const).map(({ id, Icon }) => (
             <button
               key={id}
               onClick={() => setPreset(id)}
-              className={`px-2.5 py-1.5 rounded-full text-[11px] font-bold flex items-center gap-1 transition-all border backdrop-blur-md shadow-lg ${
-                active
+              title={id}
+              className={`p-1.5 rounded-full border backdrop-blur-md shadow-lg transition-all ${
+                preset === id
                   ? 'bg-gradient-to-r from-[#9D50FF] to-[#EC4899] text-white border-white/50'
-                  : 'bg-[#140724]/65 text-purple-100/90 border-white/15 hover:bg-[#140724]/85'
+                  : 'bg-[#140724]/70 text-purple-100/85 border-white/15'
               }`}
             >
               <Icon className="w-3.5 h-3.5" />
-              <span>{label}</span>
             </button>
-          );
-        })}
-
-        <button
-          onClick={handleResetView}
-          title="Reset camera"
-          className="p-1.5 rounded-full bg-[#140724]/65 border border-white/15 text-purple-100/90 hover:text-white hover:bg-[#140724]/85 backdrop-blur-md shadow-lg transition-all"
-        >
-          <RotateCcw className="w-3.5 h-3.5" />
-        </button>
+          ))}
+          <button
+            onClick={handleResetView}
+            title="Reset camera"
+            className="p-1.5 rounded-full bg-[#140724]/70 border border-white/15 text-purple-100/85 backdrop-blur-md shadow-lg"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+          </button>
+        </div>
       </div>
 
-      {/* In-Canvas Floating Customize / Slots Button (above BottomNav) */}
-      <div className="fixed bottom-[86px] sm:bottom-[94px] right-3 sm:right-5 z-20 flex items-center gap-2 pointer-events-auto">
-        <button
-          onClick={() => setShowSlots((v) => !v)}
-          className={`px-3.5 py-2 rounded-full text-xs font-extrabold flex items-center gap-1.5 transition-all border backdrop-blur-md shadow-xl ${
-            showSlots
-              ? 'bg-gradient-to-r from-[#38E1FF] to-[#9D50FF] text-white border-white/50'
-              : 'bg-[#140724]/75 text-white border-white/20 hover:bg-[#140724]/90'
-          }`}
-        >
-          {showSlots ? <X className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
-          <span>{showSlots ? 'Hide Slots' : `Slots (${slotCount})`}</span>
-        </button>
-      </div>
-
-      {/* Selected Slot Pill (above BottomNav, left side) */}
-      {showSlots && (
-        <div className="fixed bottom-[86px] sm:bottom-[94px] left-3 sm:left-5 z-20 max-w-[60vw] pointer-events-auto">
-          <div className="px-3.5 py-2 rounded-2xl bg-[#140724]/85 border border-white/20 backdrop-blur-md shadow-xl flex items-center gap-2">
-            <Layers className="w-4 h-4 text-[#38E1FF] shrink-0" />
-            <div className="min-w-0">
-              <p className="text-[11px] font-extrabold text-white truncate">
-                {selectedSlot ? formatSlotLabel(selectedSlot) : 'Tap any blue ring'}
-              </p>
-              <p className="text-[10px] text-purple-200/80 truncate">
-                {selectedSlot ? 'Furniture & decor placement ready' : `${slotCount} room slots active`}
-              </p>
+      {/* Top Collapsible ROOM SLOTS Panel (matches reference mockup) */}
+      {showSlotsDrawer && (
+        <div className="fixed top-[104px] sm:top-[114px] inset-x-3 sm:inset-x-5 z-20 rounded-2xl bg-[#140B24]/82 backdrop-blur-xl border border-white/15 shadow-2xl p-2.5 pointer-events-auto">
+          <div className="flex items-center justify-between gap-2 mb-1.5 px-1">
+            <span className="text-[11px] font-extrabold tracking-wide text-white uppercase">
+              Room Slots ({slotsMeta.length})
+            </span>
+            <div className="flex items-center gap-2">
+              <span className="text-[10px] font-bold text-purple-200/85">
+                Slots Occupied: {occupiedCount} / {slotsMeta.length}
+              </span>
+              <button
+                onClick={() => setShowSlotRings((v) => !v)}
+                className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/10 text-cyan-200 border border-white/15"
+              >
+                {showSlotRings ? 'Hide Markers' : 'Show Markers'}
+              </button>
             </div>
+          </div>
+
+          {/* Category Filter Tabs */}
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1.5">
+            {([
+              { id: 'all', label: 'All Slots' },
+              { id: 'seating', label: 'Seating' },
+              { id: 'tables', label: 'Tables' },
+              { id: 'decor', label: 'Decor' },
+              { id: 'lighting', label: 'Lighting' },
+              { id: 'walls', label: 'Walls' },
+            ] as const).map((tab) => (
+              <button
+                key={tab.id}
+                onClick={() => setActiveCategory(tab.id)}
+                className={`px-2.5 py-1 rounded-full text-[10px] font-bold whitespace-nowrap transition-all ${
+                  activeCategory === tab.id
+                    ? 'bg-white/20 text-white border border-white/30'
+                    : 'text-purple-200/70 hover:text-white hover:bg-white/5'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          {/* Horizontal Scrollable Slot Cards */}
+          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pt-0.5">
+            {filteredSlots.map((slot) => {
+              const isPlaced = !!placedSlots[slot.name];
+              const isSel = selectedSlot === slot.name;
+              return (
+                <button
+                  key={slot.name}
+                  onClick={() => {
+                    setSelectedSlot(slot.name);
+                    handleTogglePlaceSlot(slot.name);
+                  }}
+                  className={`shrink-0 min-w-[132px] px-2.5 py-2 rounded-xl border flex items-center justify-between gap-2 text-left transition-all ${
+                    isSel
+                      ? 'bg-[#2B194D]/95 border-[#38E1FF]'
+                      : 'bg-white/5 border-white/10 hover:bg-white/10'
+                  }`}
+                >
+                  <div className="min-w-0">
+                    <p className="text-[10px] font-extrabold text-white truncate">
+                      {slot.label}
+                    </p>
+                    <p className="text-[9px] text-purple-200/75 capitalize">
+                      {isPlaced ? 'Placed' : slot.category}
+                    </p>
+                  </div>
+                  <div
+                    className={`w-7 h-7 rounded-lg flex items-center justify-center text-sm shrink-0 border ${
+                      isPlaced
+                        ? 'bg-emerald-500/20 border-emerald-400/50'
+                        : 'bg-white/10 border-white/15'
+                    }`}
+                  >
+                    {isPlaced ? slot.emoji : <Plus className="w-3.5 h-3.5 text-purple-200" />}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* Selected Slot Quick Bar (when a slot is tapped) */}
+      {selectedSlotMeta && (
+        <div className="fixed bottom-[106px] left-1/2 -translate-x-1/2 z-20 px-3.5 py-2 rounded-2xl bg-[#140B24]/90 border border-white/20 backdrop-blur-xl shadow-2xl flex items-center gap-3 pointer-events-auto">
+          <span className="text-base">{selectedSlotMeta.emoji}</span>
+          <div>
+            <p className="text-[11px] font-extrabold text-white">{selectedSlotMeta.label}</p>
+            <p className="text-[10px] text-purple-200/75">{selectedSlotMeta.defaultItemName}</p>
+          </div>
+          <button
+            onClick={() => handleTogglePlaceSlot(selectedSlotMeta.name)}
+            className={`px-3 py-1 rounded-full text-[11px] font-extrabold flex items-center gap-1 ${
+              placedSlots[selectedSlotMeta.name]
+                ? 'bg-rose-500/80 text-white'
+                : 'bg-gradient-to-r from-[#38E1FF] to-[#9D50FF] text-white'
+            }`}
+          >
+            {placedSlots[selectedSlotMeta.name] ? (
+              <>
+                <Trash2 className="w-3 h-3" /> Remove
+              </>
+            ) : (
+              <>
+                <Plus className="w-3 h-3" /> Place
+              </>
+            )}
+          </button>
+          <button
+            onClick={() => setSelectedSlot(null)}
+            className="text-purple-200/70 hover:text-white p-0.5"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
+      {/* Bottom Controls: Left Look D-Pad + Mode/View, Right Move D-Pad */}
+      <div className="fixed bottom-4 inset-x-3 sm:inset-x-5 z-20 flex items-end justify-between pointer-events-none">
+        {/* Left: LOOK D-pad + Walk/View pills */}
+        <div className="flex items-end gap-2.5 pointer-events-auto">
+          <div className="w-20 h-20 rounded-full bg-[#140B24]/70 border border-white/20 backdrop-blur-md shadow-xl relative flex items-center justify-center">
+            <button
+              onClick={() => handleLookStep(0, -0.14)}
+              className="absolute top-1 left-1/2 -translate-x-1/2 text-white/80 hover:text-white p-0.5"
+              aria-label="Look Up"
+            >
+              <ChevronUp className="w-4 h-4" />
+            </button>
+            <button
+              onClick={() => handleLookStep(0, 0.14)}
+              className="absolute bottom-1 left-1/2 -translate-x-1/2 text-white/80 hover:text-white p-0.5"
+              aria-label="Look Down"
+            >
+              <ChevronDown className="w-4 h-4" />
+            </button>
+            <button
+              onClick={() => handleLookStep(0.22, 0)}
+              className="absolute left-1 top-1/2 -translate-y-1/2 text-white/80 hover:text-white p-0.5"
+              aria-label="Look Left"
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </button>
+            <button
+              onClick={() => handleLookStep(-0.22, 0)}
+              className="absolute right-1 top-1/2 -translate-y-1/2 text-white/80 hover:text-white p-0.5"
+              aria-label="Look Right"
+            >
+              <ChevronRight className="w-4 h-4" />
+            </button>
+            <div className="flex flex-col items-center">
+              <Eye className="w-4 h-4 text-purple-200" />
+              <span className="text-[8px] font-extrabold text-purple-200/80">LOOK</span>
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-1.5 mb-1">
+            <button
+              onClick={() => setMoveMode((m) => (m === 'orbit' ? 'walk' : 'orbit'))}
+              className={`px-2.5 py-1.5 rounded-xl border backdrop-blur-md text-[10px] font-extrabold flex items-center gap-1.5 shadow-lg ${
+                moveMode === 'walk'
+                  ? 'bg-[#9D50FF]/85 border-white/40 text-white'
+                  : 'bg-[#140B24]/75 border-white/20 text-purple-100'
+              }`}
+            >
+              <Footprints className="w-3.5 h-3.5" />
+              <span>{moveMode === 'walk' ? 'Walk: On' : 'Orbit'}</span>
+            </button>
+            <button
+              onClick={handleCycleView}
+              className="px-2.5 py-1.5 rounded-xl bg-[#140B24]/75 border border-white/20 backdrop-blur-md text-[10px] font-extrabold text-purple-100 flex items-center gap-1.5 shadow-lg hover:bg-[#1E1036]"
+            >
+              <Camera className="w-3.5 h-3.5" />
+              <span>View</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Right: MOVE D-pad */}
+        <div className="w-20 h-20 rounded-full bg-[#140B24]/70 border border-white/20 backdrop-blur-md shadow-xl relative flex items-center justify-center pointer-events-auto">
+          <button
+            onClick={() => handleMoveStep(0.55, 0)}
+            className="absolute top-1 left-1/2 -translate-x-1/2 text-white/80 hover:text-white p-0.5"
+            aria-label="Move Forward"
+          >
+            <ChevronUp className="w-4 h-4" />
+          </button>
+          <button
+            onClick={() => handleMoveStep(-0.55, 0)}
+            className="absolute bottom-1 left-1/2 -translate-x-1/2 text-white/80 hover:text-white p-0.5"
+            aria-label="Move Backward"
+          >
+            <ChevronDown className="w-4 h-4" />
+          </button>
+          <button
+            onClick={() => handleMoveStep(0, -0.55)}
+            className="absolute left-1 top-1/2 -translate-y-1/2 text-white/80 hover:text-white p-0.5"
+            aria-label="Move Left"
+          >
+            <ChevronLeft className="w-4 h-4" />
+          </button>
+          <button
+            onClick={() => handleMoveStep(0, 0.55)}
+            className="absolute right-1 top-1/2 -translate-y-1/2 text-white/80 hover:text-white p-0.5"
+            aria-label="Move Right"
+          >
+            <ChevronRight className="w-4 h-4" />
+          </button>
+          <div className="flex flex-col items-center">
+            <span className="w-4 h-4 rounded-full bg-white/25 border border-white/40" />
+            <span className="text-[8px] font-extrabold text-purple-200/80 mt-0.5">MOVE</span>
+          </div>
+        </div>
+      </div>
+
+      {/* Character Dress & Wardrobe Modal */}
+      {showDressModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm">
+          <div className="w-full max-w-sm rounded-3xl bg-[#1A0D30] border border-white/20 p-5 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Shirt className="w-5 h-5 text-amber-300" />
+                <h3 className="text-sm font-extrabold text-white">Character Wardrobe</h3>
+              </div>
+              <button
+                onClick={() => setShowDressModal(false)}
+                className="p-1 rounded-full bg-white/10 text-purple-200 hover:text-white"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Live Style Summary Preview */}
+            <div className="p-3 rounded-2xl bg-white/5 border border-white/10 flex items-center gap-3">
+              <div
+                className="w-12 h-12 rounded-2xl border-2 border-white/30 flex items-center justify-center text-xl shadow-inner"
+                style={{ background: `linear-gradient(135deg, ${dress.topColor}, ${dress.bottomColor})` }}
+              >
+                🧍
+              </div>
+              <div>
+                <p className="text-xs font-extrabold text-white">{dress.outfit}</p>
+                <p className="text-[11px] text-purple-200/75">
+                  {dress.headwear !== 'None' ? `${dress.headwear} • ` : ''}{dress.accessory}
+                </p>
+              </div>
+            </div>
+
+            {/* Outfit Style */}
+            <div>
+              <label className="text-[10px] font-bold uppercase text-purple-200/70">Outfit Style</label>
+              <div className="grid grid-cols-2 gap-1.5 mt-1">
+                {['Cozy Lounge', 'Streetwear', 'Cyber Neon', 'Smart Casual'].map((o) => (
+                  <button
+                    key={o}
+                    onClick={() => setDress((d) => ({ ...d, outfit: o }))}
+                    className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition-all ${
+                      dress.outfit === o
+                        ? 'bg-gradient-to-r from-[#9D50FF] to-[#EC4899] text-white border-white/40'
+                        : 'bg-white/5 text-purple-200 border-white/10'
+                    }`}
+                  >
+                    {o}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Top Color */}
+            <div>
+              <label className="text-[10px] font-bold uppercase text-purple-200/70">Top / Jacket Color</label>
+              <div className="flex items-center gap-2 mt-1">
+                {['#9D50FF', '#EC4899', '#38BDF8', '#F59E0B', '#10B981', '#F8FAFC'].map((c) => (
+                  <button
+                    key={c}
+                    onClick={() => setDress((d) => ({ ...d, topColor: c }))}
+                    style={{ backgroundColor: c }}
+                    className={`w-7 h-7 rounded-full border-2 transition-transform ${
+                      dress.topColor === c ? 'border-white scale-110' : 'border-white/25'
+                    }`}
+                  />
+                ))}
+              </div>
+            </div>
+
+            {/* Headwear & Accessory */}
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="text-[10px] font-bold uppercase text-purple-200/70">Headwear</label>
+                <select
+                  value={dress.headwear}
+                  onChange={(e) => setDress((d) => ({ ...d, headwear: e.target.value }))}
+                  className="mt-1 w-full rounded-xl bg-[#271645] border border-white/15 px-2.5 py-1.5 text-xs text-white font-bold"
+                >
+                  <option>None</option>
+                  <option>Beanie</option>
+                  <option>Baseball Cap</option>
+                  <option>Headphones</option>
+                </select>
+              </div>
+              <div>
+                <label className="text-[10px] font-bold uppercase text-purple-200/70">Accessory</label>
+                <select
+                  value={dress.accessory}
+                  onChange={(e) => setDress((d) => ({ ...d, accessory: e.target.value }))}
+                  className="mt-1 w-full rounded-xl bg-[#271645] border border-white/15 px-2.5 py-1.5 text-xs text-white font-bold"
+                >
+                  <option>Round Glasses</option>
+                  <option>Shades</option>
+                  <option>Gold Chain</option>
+                  <option>None</option>
+                </select>
+              </div>
+            </div>
+
+            <button
+              onClick={handleSaveDress}
+              className="w-full py-2.5 rounded-2xl bg-gradient-to-r from-[#38E1FF] via-[#9D50FF] to-[#EC4899] text-white text-xs font-extrabold shadow-lg"
+            >
+              Save Character Look
+            </button>
           </div>
         </div>
       )}
 
       {isLoading && (
-        <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-[#120621]/90 backdrop-blur-sm z-10">
+        <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-[#120621]/90 backdrop-blur-sm z-30">
           <Loader2 className="w-7 h-7 text-accent-light animate-spin" />
-          <span className="text-xs font-bold text-purple-200/90">
-            Loading Room...
-          </span>
+          <span className="text-xs font-bold text-purple-200/90">Loading Room...</span>
         </div>
       )}
 
       {loadError && (
-        <div className="absolute inset-0 flex items-center justify-center p-4 text-center bg-[#120621]/95 z-10">
+        <div className="absolute inset-0 flex items-center justify-center p-4 text-center bg-[#120621]/95 z-30">
           <p className="text-xs font-bold text-rose-300">{loadError}</p>
         </div>
       )}
