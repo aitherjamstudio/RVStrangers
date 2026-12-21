@@ -22,6 +22,7 @@ interface SpotlightDeck {
   cardCount: number;
   plays: string;
   textureUrl?: string;
+  modelUrl?: string;
 }
 
 const SPOTLIGHT_DECKS: SpotlightDeck[] = [
@@ -33,46 +34,37 @@ const SPOTLIGHT_DECKS: SpotlightDeck[] = [
     cardCount: 10,
     plays: 'New deck',
     textureUrl: 'https://worker.aitherjamstudio.workers.dev/api/assets/textures/first_spark_ice_breaker.webp',
+    modelUrl: './3D/models/default_box.glb',
   },
   {
-    id: 'deck_deep',
-    title: 'Deep Conversations',
-    badge: '🔥 Top Played',
-    description: 'Thought-provoking prompts on values, dreams, and meaningful reflections.',
-    cardCount: 30,
-    plays: '128K plays',
+    id: 'deck_vibe_check',
+    title: 'Vibe Check',
+    badge: '☀️ Ice Breaker',
+    description: 'Easy, upbeat openers that turn any quiet room into good energy.',
+    cardCount: 10,
+    plays: 'New deck',
+    textureUrl: 'https://worker.aitherjamstudio.workers.dev/api/assets/textures/ice_breaker_vibe_check.webp',
+    modelUrl: './3D/models/default_box.glb',
   },
   {
-    id: 'deck_relationships',
-    title: 'Relationships',
-    badge: '💖 Popular',
-    description: 'Honest questions about connection, trust, and closeness.',
-    cardCount: 35,
-    plays: '98K plays',
+    id: 'deck_zero_awkward',
+    title: 'Zero Awkward',
+    badge: '☕ Ice Breaker',
+    description: 'Skip the small talk with fun, effortless questions anyone can answer.',
+    cardCount: 10,
+    plays: 'New deck',
+    textureUrl: 'https://worker.aitherjamstudio.workers.dev/api/assets/textures/ice_breaker_zero_awkward.webp',
+    modelUrl: './3D/models/default_box.glb',
   },
   {
-    id: 'deck_mind',
-    title: 'Mind & Psychology',
-    badge: '✨ Recommended',
-    description: 'Explore habits, mindset shifts, and how people think.',
-    cardCount: 28,
-    plays: '76K plays',
-  },
-  {
-    id: 'deck_friends',
-    title: 'Friends & Fun',
-    badge: '🎉 Party Pick',
-    description: 'Lighthearted icebreakers and laugh-out-loud stories for any group.',
-    cardCount: 40,
-    plays: '62K plays',
-  },
-  {
-    id: 'deck_what_if',
-    title: 'What If? Scenarios',
-    badge: '❓ Trending',
-    description: 'Imaginative dilemmas and wild hypotheticals to spark debate.',
-    cardCount: 32,
-    plays: '54K plays',
+    id: 'deck_wild_openers',
+    title: 'Wild Openers',
+    badge: '🎲 Ice Breaker',
+    description: 'Unpredictable, witty prompts that skip boring intros and jump straight into fun.',
+    cardCount: 10,
+    plays: 'New deck',
+    textureUrl: 'https://worker.aitherjamstudio.workers.dev/api/assets/textures/ice_breaker_wild_openers.webp',
+    modelUrl: './3D/models/default_box.glb',
   },
 ];
 
@@ -114,6 +106,7 @@ export const DashboardView: React.FC = () => {
           cardCount: d.card_count || 30,
           plays: d.plays_count > 0 ? `${Math.max(1, Math.round(d.plays_count / 1000))}K plays` : 'New deck',
           textureUrl: d.texture_url || undefined,
+          modelUrl: d.model_url || undefined,
         }));
         setSpotlightDecks(mapped);
         setDeckIndex(0);
@@ -298,6 +291,7 @@ export const DashboardView: React.FC = () => {
           <div className="w-24 sm:w-32 h-full shrink-0 rounded-2xl bg-[#13082E]/65 border border-white/15 flex items-center justify-center overflow-hidden shadow-inner">
             <DeckBox3D
               className="w-full h-full"
+              modelUrl={activeDeck.modelUrl}
               textureUrl={activeDeck.textureUrl}
               autoRotate
               interactive={false}

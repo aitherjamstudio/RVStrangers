@@ -134,16 +134,9 @@ interface GameStore {
 
 const DECK_ID_MAP: Record<string, string> = {
   'First Spark': 'deck_first_spark',
-  'Deep Conversations': 'deck_deep',
-  'Relationships': 'deck_relationships',
-  'Mind & Psychology': 'deck_mind',
-  'Friends & Fun': 'deck_friends',
-  'Self Discovery': 'deck_self_discovery',
-  'Emotional Wellness': 'deck_emotional',
-  'Couples Talk': 'deck_couples_talk',
-  'Life Goals': 'deck_life_goals',
-  'What If? Scenarios': 'deck_what_if',
-  'Work & Life Balance': 'deck_work_life',
+  'Vibe Check': 'deck_vibe_check',
+  'Zero Awkward': 'deck_zero_awkward',
+  'Wild Openers': 'deck_wild_openers',
 };
 
 export const useGameStore = create<GameStore>((set, get) => ({

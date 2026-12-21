@@ -31,6 +31,7 @@ interface DeckCardData {
   gradient: string;
   rating: number;
   textureUrl?: string;
+  modelUrl?: string;
   badge?: string;
 }
 
@@ -50,116 +51,61 @@ const FALLBACK_DECKS: DeckCardData[] = [
     gradient: 'from-[#1D0936] via-[#0E7490] to-[#C026D3]',
     rating: 5.0,
     textureUrl: 'https://worker.aitherjamstudio.workers.dev/api/assets/textures/first_spark_ice_breaker.webp',
+    modelUrl: './3D/models/default_box.glb',
     badge: 'RECOMMENDED',
   },
   {
-    id: 'deck_deep',
-    title: 'Deep Conversations',
-    description: 'Meaningful prompts on values, dreams, vulnerable truths, and core memories.',
-    category: 'deep',
-    cardCount: 30,
+    id: 'deck_vibe_check',
+    title: 'Vibe Check',
+    description: 'Easy, upbeat openers that turn any quiet room into good energy.',
+    category: 'icebreaker',
+    cardCount: 10,
     explorationCount: 0,
     accessType: 'FREE',
     priceCurrency: 'NONE',
     priceAmount: 0,
     isUnlocked: true,
-    icon: '🌅',
-    gradient: 'from-[#330F47] to-[#5C1663]',
-    rating: 4.9,
+    icon: '☀️',
+    gradient: 'from-[#2E0B1A] via-[#FF5E62] to-[#FBBF24]',
+    rating: 5.0,
+    textureUrl: 'https://worker.aitherjamstudio.workers.dev/api/assets/textures/ice_breaker_vibe_check.webp',
+    modelUrl: './3D/models/default_box.glb',
     badge: 'HOT',
   },
   {
-    id: 'deck_relationships',
-    title: 'Relationships',
-    description: 'Heartfelt questions exploring romantic connections, trust, and closeness.',
-    category: 'relationships',
-    cardCount: 35,
+    id: 'deck_zero_awkward',
+    title: 'Zero Awkward',
+    description: 'Skip the small talk with fun, effortless questions anyone can answer.',
+    category: 'icebreaker',
+    cardCount: 10,
     explorationCount: 0,
     accessType: 'FREE',
     priceCurrency: 'NONE',
     priceAmount: 0,
     isUnlocked: true,
-    icon: '💖',
-    gradient: 'from-[#4A0E47] to-[#7D1B77]',
-    rating: 4.9,
+    icon: '☕',
+    gradient: 'from-[#061D1B] via-[#0D9488] to-[#34D399]',
+    rating: 5.0,
+    textureUrl: 'https://worker.aitherjamstudio.workers.dev/api/assets/textures/ice_breaker_zero_awkward.webp',
+    modelUrl: './3D/models/default_box.glb',
   },
   {
-    id: 'deck_mind',
-    title: 'Mind & Psychology',
-    description: 'Intriguing questions about thought patterns, habits, and perception.',
-    category: 'psychology',
-    cardCount: 30,
-    explorationCount: 0,
-    accessType: 'FREE',
-    priceCurrency: 'NONE',
-    priceAmount: 0,
-    isUnlocked: true,
-    icon: '🧠',
-    gradient: 'from-[#2F144D] to-[#4B1E78]',
-    rating: 4.8,
-  },
-  {
-    id: 'deck_friends',
-    title: 'Friends & Fun',
-    description: 'Hilarious, engaging questions that spark instant laughs.',
-    category: 'fun',
-    cardCount: 25,
-    explorationCount: 0,
-    accessType: 'FREE',
-    priceCurrency: 'NONE',
-    priceAmount: 0,
-    isUnlocked: true,
-    icon: '🎉',
-    gradient: 'from-[#4F2B14] to-[#7A4520]',
-    rating: 4.9,
-  },
-  {
-    id: 'deck_what_if',
-    title: 'What If? Scenarios',
-    description: 'Wild hypothetical quandaries, dilemmas, and alternate-universe choices.',
-    category: 'fun',
-    cardCount: 35,
+    id: 'deck_wild_openers',
+    title: 'Wild Openers',
+    description: 'Unpredictable, witty prompts that skip boring intros and jump straight into fun.',
+    category: 'icebreaker',
+    cardCount: 10,
     explorationCount: 0,
     accessType: 'STANDARD',
     priceCurrency: 'COINS',
     priceAmount: 200,
     isUnlocked: false,
-    icon: '❓',
-    gradient: 'from-[#2D163D] to-[#4A2464]',
-    rating: 4.8,
+    icon: '🎲',
+    gradient: 'from-[#120910] via-[#E11D48] to-[#FACC15]',
+    rating: 5.0,
+    textureUrl: 'https://worker.aitherjamstudio.workers.dev/api/assets/textures/ice_breaker_wild_openers.webp',
+    modelUrl: './3D/models/default_box.glb',
     badge: 'POPULAR',
-  },
-  {
-    id: 'deck_self_discovery',
-    title: 'Self Discovery',
-    description: 'Introspective prompts exploring boundaries, self-worth, and life purpose.',
-    category: 'premium',
-    cardCount: 40,
-    explorationCount: 0,
-    accessType: 'PREMIUM',
-    priceCurrency: 'DIAMONDS',
-    priceAmount: 20,
-    isUnlocked: false,
-    icon: '🧗',
-    gradient: 'from-[#3A144F] to-[#5B0DAD]',
-    rating: 5.0,
-    badge: 'PREMIUM',
-  },
-  {
-    id: 'deck_couples_talk',
-    title: 'Couples Talk',
-    description: 'Tender, honest prompts designed to deepen your romantic bond.',
-    category: 'premium',
-    cardCount: 50,
-    explorationCount: 0,
-    accessType: 'PREMIUM',
-    priceCurrency: 'DIAMONDS',
-    priceAmount: 25,
-    isUnlocked: false,
-    icon: '💑',
-    gradient: 'from-[#54113D] to-[#8C1D66]',
-    rating: 5.0,
-    badge: 'PREMIUM',
   },
 ];
 
@@ -216,6 +162,7 @@ export const MyCardsView: React.FC = () => {
             gradient: d.gradient || 'from-[#3B156B] to-[#6B1FA2]',
             rating: Number(d.rating) || 4.9,
             textureUrl: d.texture_url || undefined,
+            modelUrl: d.model_url || undefined,
             badge,
           };
         });
@@ -380,6 +327,7 @@ export const MyCardsView: React.FC = () => {
             >
               <DeckBox3D
                 className="w-full h-full"
+                modelUrl={featuredDeck.modelUrl}
                 textureUrl={featuredDeck.textureUrl}
                 autoRotate
                 interactive={false}
@@ -556,6 +504,7 @@ export const MyCardsView: React.FC = () => {
             <div className="w-full h-64 rounded-2xl bg-[#0C041A]/80 border border-white/15 overflow-hidden">
               <DeckBox3D
                 className="w-full h-full"
+                modelUrl={previewDeck.modelUrl}
                 textureUrl={previewDeck.textureUrl}
                 autoRotate
                 interactive
