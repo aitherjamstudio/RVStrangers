@@ -1,4 +1,4 @@
-export type ScreenType = 'welcome' | 'landing' | 'dashboard' | 'game' | 'friends' | 'settings' | 'profile' | 'matchmaking' | 'store' | 'my-cards' | 'profile-setup';
+export type ScreenType = 'welcome' | 'landing' | 'dashboard' | 'game' | 'friends' | 'settings' | 'profile' | 'matchmaking' | 'store' | 'home' | 'my-cards' | 'profile-setup';
 
 export interface AuthUser {
   id: string;

@@ -11,6 +11,7 @@ import { ProfileView } from './components/ProfileView';
 import { MyCardsView } from './components/MyCardsView';
 import { MatchmakingModal } from './components/MatchmakingModal';
 import { StoreView } from './components/StoreView';
+import { HomeRoomView } from './components/HomeRoomView';
 import { BottomNav } from './components/BottomNav';
 import { GameBackground } from './components/GameBackground';
 import { initGlobalClickSound, initBackgroundMusic } from './utils/sound';
@@ -59,6 +60,7 @@ export const App: React.FC = () => {
           {currentScreen === 'my-cards' && <MyCardsView />}
           {currentScreen === 'matchmaking' && <MatchmakingModal />}
           {currentScreen === 'store' && <StoreView />}
+          {currentScreen === 'home' && <HomeRoomView />}
         </main>
 
         {/* Global Persistent Navigation (Present across in-app pages: Play, My Cards, Store, Profile) */}
