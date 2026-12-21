@@ -177,13 +177,14 @@ class ApiService {
     }
   }
 
-  // --- Deck Cards ---
-  async getDeckCards(deckId: string) {
+  // --- Deck Cards (reads R2 JSON bundle with translations when configured) ---
+  async getDeckCards(deckId: string, lang?: string) {
     try {
-      const res = await fetch(`${API_BASE_URL}/api/decks/${deckId}/cards`);
+      const qs = lang ? `?lang=${encodeURIComponent(lang)}` : '';
+      const res = await fetch(`${API_BASE_URL}/api/decks/${encodeURIComponent(deckId)}/cards${qs}`);
       return await res.json();
     } catch (err) {
-      console.warn('Failed to load cards from D1:', err);
+      console.warn('Failed to load cards from D1/R2:', err);
       return null;
     }
   }

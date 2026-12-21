@@ -133,6 +133,7 @@ interface GameStore {
 }
 
 const DECK_ID_MAP: Record<string, string> = {
+  'First Spark': 'deck_first_spark',
   'Deep Conversations': 'deck_deep',
   'Relationships': 'deck_relationships',
   'Mind & Psychology': 'deck_mind',
@@ -551,13 +552,14 @@ export const useGameStore = create<GameStore>((set, get) => ({
   activeCards: [],
   loadDeckCards: async (deckIdOrTitle: string) => {
     const deckId = DECK_ID_MAP[deckIdOrTitle] || deckIdOrTitle;
+    const preferredLang = get().currentUser?.language || 'en';
     try {
-      const res = await api.getDeckCards(deckId);
+      const res = await api.getDeckCards(deckId, preferredLang);
       if (res && res.success && Array.isArray(res.cards) && res.cards.length > 0) {
         set({
           activeCards: res.cards.map((c: any) => ({
             id: c.id,
-            prompt: c.default_question,
+            prompt: c.question || c.default_question,
           })),
           currentCardIndex: 0,
           isCardFlipped: false,

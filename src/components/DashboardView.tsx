@@ -21,9 +21,19 @@ interface SpotlightDeck {
   description: string;
   cardCount: number;
   plays: string;
+  textureUrl?: string;
 }
 
 const SPOTLIGHT_DECKS: SpotlightDeck[] = [
+  {
+    id: 'deck_first_spark',
+    title: 'First Spark',
+    badge: '❄️ Ice Breaker',
+    description: 'Quick, playful prompts to kick off great conversations with anyone.',
+    cardCount: 10,
+    plays: 'New deck',
+    textureUrl: 'https://worker.aitherjamstudio.workers.dev/api/assets/textures/first_spark_ice_breaker.webp',
+  },
   {
     id: 'deck_deep',
     title: 'Deep Conversations',
@@ -99,13 +109,14 @@ export const DashboardView: React.FC = () => {
         const mapped: SpotlightDeck[] = res.decks.map((d: any) => ({
           id: d.id,
           title: d.title,
-          badge: d.access_type === 'PREMIUM' ? '👑 Premium' : '✨ Featured',
+          badge: d.category === 'icebreaker' ? '❄️ Ice Breaker' : d.access_type === 'PREMIUM' ? '👑 Premium' : '✨ Featured',
           description: d.description || 'Engaging conversation prompts and questions.',
           cardCount: d.card_count || 30,
-          plays: `${Math.max(1, Math.round((d.plays_count || 1200) / 1000))}K plays`,
+          plays: d.plays_count > 0 ? `${Math.max(1, Math.round(d.plays_count / 1000))}K plays` : 'New deck',
+          textureUrl: d.texture_url || undefined,
         }));
         setSpotlightDecks(mapped);
-        setDeckIndex(Math.floor(Math.random() * mapped.length));
+        setDeckIndex(0);
       }
     });
   }, [token]);
@@ -285,7 +296,12 @@ export const DashboardView: React.FC = () => {
         >
           {/* Left: 3D Card Deck Box */}
           <div className="w-24 sm:w-32 h-full shrink-0 rounded-2xl bg-[#13082E]/65 border border-white/15 flex items-center justify-center overflow-hidden shadow-inner">
-            <DeckBox3D className="w-full h-full" autoRotate interactive={false} />
+            <DeckBox3D
+              className="w-full h-full"
+              textureUrl={activeDeck.textureUrl}
+              autoRotate
+              interactive={false}
+            />
           </div>
 
           {/* Right: Random Deck Info */}

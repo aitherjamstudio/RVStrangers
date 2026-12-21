@@ -8,7 +8,8 @@ export interface Env {
   CARDS_DB: D1Database;    // rvstrangers-cards: decks, cards, card_translations, deck_ownership
   MESSAGES_DB: D1Database; // rvstrangers-messages: private_messages
   STATIC_ASSETS?: Fetcher; // Cloudflare Workers Static Assets (Frontend React PWA)
-  ASSETS: R2Bucket;
+  ASSETS: R2Bucket;        // rvstrangers-assets: textures, 3D assets
+  QUESTIONS: R2Bucket;     // questions: single-file JSON deck bundles with translations
   JWT_SECRET?: string;
   GOOGLE_CLIENT_SECRET?: string;
   GOOGLE_CLIENT_ID?: string;
@@ -1890,28 +1891,114 @@ export default {
       // GET /api/decks
       if (url.pathname === '/api/decks' && method === 'GET') {
         const { results } = await cardsDb.prepare(
-          'SELECT * FROM decks WHERE is_active = 1 ORDER BY plays_count DESC'
+          'SELECT * FROM decks WHERE is_active = 1 ORDER BY CASE WHEN questions_r2_key IS NOT NULL THEN 0 ELSE 1 END, plays_count DESC'
         ).all();
+
+        const origin = new URL(request.url).origin;
+        const enriched = (results || []).map((d: any) => ({
+          ...d,
+          texture_url: d.texture_r2_key ? `${origin}/api/assets/${d.texture_r2_key}` : null,
+        }));
 
         return jsonResponse({
           success: true,
-          decks: results,
+          decks: enriched,
         });
       }
 
-      // GET /api/decks/:id/cards
+      // GET /api/decks/:id/cards (?lang=hi or ?lang=Hindi)
       if (url.pathname.startsWith('/api/decks/') && url.pathname.endsWith('/cards') && method === 'GET') {
         const parts = url.pathname.split('/');
-        const deckId = parts[3];
+        const deckId = decodeURIComponent(parts[3] || '');
+        const rawLang = (url.searchParams.get('lang') || 'en').trim();
+        const langMap: Record<string, string> = {
+          english: 'en', en: 'en',
+          hindi: 'hi', hi: 'hi',
+          malayalam: 'ml', ml: 'ml',
+          telugu: 'te', te: 'te',
+          tamil: 'ta', ta: 'ta',
+          kannada: 'kn', kn: 'kn',
+          bengali: 'bn', bn: 'bn',
+          gujarati: 'gu', gu: 'gu',
+          punjabi: 'pa', pa: 'pa',
+          urdu: 'ur', ur: 'ur',
+          spanish: 'es', es: 'es',
+          'portuguese (brazil)': 'pt-BR', portuguese: 'pt-BR', 'pt-br': 'pt-BR', pt: 'pt-BR',
+          french: 'fr', fr: 'fr',
+          german: 'de', de: 'de',
+          arabic: 'ar', ar: 'ar',
+          indonesian: 'id', id: 'id',
+          japanese: 'ja', ja: 'ja',
+          korean: 'ko', ko: 'ko',
+          'chinese (simplified)': 'zh-CN', chinese: 'zh-CN', 'zh-cn': 'zh-CN', zh: 'zh-CN',
+          russian: 'ru', ru: 'ru',
+          turkish: 'tr', tr: 'tr',
+          vietnamese: 'vi', vi: 'vi',
+          thai: 'th', th: 'th',
+          italian: 'it', it: 'it',
+          dutch: 'nl', nl: 'nl',
+          polish: 'pl', pl: 'pl',
+          persian: 'fa', fa: 'fa',
+          filipino: 'fil', fil: 'fil',
+          swahili: 'sw', sw: 'sw',
+        };
+        const langCode = langMap[rawLang.toLowerCase()] || 'en';
+        const origin = new URL(request.url).origin;
 
+        const deck: any = await cardsDb.prepare(
+          'SELECT * FROM decks WHERE id = ? OR slug = ? LIMIT 1'
+        ).bind(deckId, deckId).first();
+
+        if (deck && deck.questions_r2_key && env.QUESTIONS) {
+          const obj = await env.QUESTIONS.get(deck.questions_r2_key);
+          if (obj) {
+            const payload: any = await obj.json();
+            const cards = Array.isArray(payload?.cards)
+              ? payload.cards.map((c: any) => ({
+                  id: c.id,
+                  deck_id: c.deck_id || deck.id,
+                  order_index: c.order_index,
+                  default_question: c.default_question,
+                  question: c.translations?.[langCode] || c.default_question,
+                  background_theme: c.background_theme || deck.category,
+                  translations: c.translations || {},
+                }))
+              : [];
+
+            return jsonResponse({
+              success: true,
+              deckId: deck.id,
+              language: langCode,
+              source: 'r2',
+              deck: {
+                ...deck,
+                texture_url: deck.texture_r2_key ? `${origin}/api/assets/${deck.texture_r2_key}` : null,
+              },
+              cards,
+            });
+          }
+        }
+
+        // Legacy fallback for decks without an R2 JSON bundle
         const { results } = await cardsDb.prepare(
           'SELECT id, deck_id, order_index, default_question FROM cards WHERE deck_id = ? ORDER BY order_index ASC'
-        ).bind(deckId).all();
+        ).bind(deck?.id || deckId).all();
 
         return jsonResponse({
           success: true,
-          deckId,
-          cards: results,
+          deckId: deck?.id || deckId,
+          language: langCode,
+          source: 'd1',
+          deck: deck
+            ? {
+                ...deck,
+                texture_url: deck.texture_r2_key ? `${origin}/api/assets/${deck.texture_r2_key}` : null,
+              }
+            : null,
+          cards: (results || []).map((c: any) => ({
+            ...c,
+            question: c.default_question,
+          })),
         });
       }
 
@@ -1919,20 +2006,26 @@ export default {
       if (url.pathname === '/api/my-cards' && method === 'GET') {
         const auth = await authenticateRequest(request, env);
         const userId = auth ? auth.sub : 'guest_default';
+        const origin = new URL(request.url).origin;
 
         const { results } = await cardsDb.prepare(`
           SELECT 
             d.id, d.title, d.category, d.card_count, d.access_type, d.icon, d.gradient,
+            d.cover_image_url, d.texture_r2_key, d.questions_r2_key,
             COALESCE(o.exploration_count, 0) as exploration_count,
             CASE WHEN d.access_type = 'FREE' OR o.deck_id IS NOT NULL THEN 1 ELSE 0 END as is_unlocked
           FROM decks d
           LEFT JOIN deck_ownership o ON d.id = o.deck_id AND o.user_id = ?
           WHERE d.is_active = 1
+          ORDER BY CASE WHEN d.questions_r2_key IS NOT NULL THEN 0 ELSE 1 END, d.plays_count DESC
         `).bind(userId).all();
 
         return jsonResponse({
           success: true,
-          decks: results,
+          decks: (results || []).map((d: any) => ({
+            ...d,
+            texture_url: d.texture_r2_key ? `${origin}/api/assets/${d.texture_r2_key}` : null,
+          })),
         });
       }
 
