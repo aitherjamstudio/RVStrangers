@@ -5,6 +5,7 @@ compatibility_flags = ["nodejs_compat"]
 
 [vars]
 GOOGLE_CLIENT_ID = "1014039849274-luacc9gsekob618o5me0n9ntpnq3c1c1.apps.googleusercontent.com"
+PUBLIC_ASSETS_URL = "https://pub-46173bd311ec437d9612f2a3a541f353.r2.dev"
 
 [[d1_databases]]
 binding = "DB"

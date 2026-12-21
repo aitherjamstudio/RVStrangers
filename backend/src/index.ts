@@ -13,6 +13,7 @@ export interface Env {
   JWT_SECRET?: string;
   GOOGLE_CLIENT_SECRET?: string;
   GOOGLE_CLIENT_ID?: string;
+  PUBLIC_ASSETS_URL?: string; // Direct public R2 CDN URL for rvstrangers-assets (0 Worker cost for textures)
 }
 
 interface JWTPayload {
@@ -1894,10 +1895,12 @@ export default {
           'SELECT id, name, model_url, description FROM models ORDER BY id ASC'
         ).all();
 
-        return jsonResponse({
+        const res = jsonResponse({
           success: true,
           models: results || [],
         });
+        res.headers.set('Cache-Control', 'public, max-age=300');
+        return res;
       }
 
       // GET /api/decks
@@ -1911,16 +1914,19 @@ export default {
         `).all();
 
         const origin = new URL(request.url).origin;
+        const assetsBase = (env.PUBLIC_ASSETS_URL || `${origin}/api/assets`).replace(/\/+$/, '');
         const enriched = (results || []).map((d: any) => ({
           ...d,
           model_url: d.model_url || './3D/models/default_box.glb',
-          texture_url: d.texture_r2_key ? `${origin}/api/assets/${d.texture_r2_key}` : null,
+          texture_url: d.texture_r2_key ? `${assetsBase}/${d.texture_r2_key}` : null,
         }));
 
-        return jsonResponse({
+        const res = jsonResponse({
           success: true,
           decks: enriched,
         });
+        res.headers.set('Cache-Control', 'public, max-age=300');
+        return res;
       }
 
       // GET /api/decks/:id/cards (?lang=hi or ?lang=Hindi)
@@ -1961,6 +1967,7 @@ export default {
         };
         const langCode = langMap[rawLang.toLowerCase()] || 'en';
         const origin = new URL(request.url).origin;
+        const assetsBase = (env.PUBLIC_ASSETS_URL || `${origin}/api/assets`).replace(/\/+$/, '');
 
         const deck: any = await cardsDb.prepare(`
           SELECT d.*, m.model_url
@@ -1994,7 +2001,7 @@ export default {
               deck: {
                 ...deck,
                 model_url: deck.model_url || './3D/models/default_box.glb',
-                texture_url: deck.texture_r2_key ? `${origin}/api/assets/${deck.texture_r2_key}` : null,
+                texture_url: deck.texture_r2_key ? `${assetsBase}/${deck.texture_r2_key}` : null,
               },
               cards,
             });
@@ -2029,6 +2036,7 @@ export default {
         const auth = await authenticateRequest(request, env);
         const userId = auth ? auth.sub : 'guest_default';
         const origin = new URL(request.url).origin;
+        const assetsBase = (env.PUBLIC_ASSETS_URL || `${origin}/api/assets`).replace(/\/+$/, '');
 
         const { results } = await cardsDb.prepare(`
           SELECT 
@@ -2049,7 +2057,7 @@ export default {
           decks: (results || []).map((d: any) => ({
             ...d,
             model_url: d.model_url || './3D/models/default_box.glb',
-            texture_url: d.texture_r2_key ? `${origin}/api/assets/${d.texture_r2_key}` : null,
+            texture_url: d.texture_r2_key ? `${assetsBase}/${d.texture_r2_key}` : null,
           })),
         });
       }

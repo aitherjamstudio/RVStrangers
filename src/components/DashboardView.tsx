@@ -33,7 +33,7 @@ const SPOTLIGHT_DECKS: SpotlightDeck[] = [
     description: 'Quick, playful prompts to kick off great conversations with anyone.',
     cardCount: 10,
     plays: 'New deck',
-    textureUrl: 'https://worker.aitherjamstudio.workers.dev/api/assets/textures/first_spark_ice_breaker.webp',
+    textureUrl: 'https://pub-46173bd311ec437d9612f2a3a541f353.r2.dev/textures/first_spark_ice_breaker.webp',
     modelUrl: './3D/models/default_box.glb',
   },
   {
@@ -43,7 +43,7 @@ const SPOTLIGHT_DECKS: SpotlightDeck[] = [
     description: 'Easy, upbeat openers that turn any quiet room into good energy.',
     cardCount: 10,
     plays: 'New deck',
-    textureUrl: 'https://worker.aitherjamstudio.workers.dev/api/assets/textures/ice_breaker_vibe_check.webp',
+    textureUrl: 'https://pub-46173bd311ec437d9612f2a3a541f353.r2.dev/textures/ice_breaker_vibe_check.webp',
     modelUrl: './3D/models/default_box.glb',
   },
   {
@@ -53,7 +53,7 @@ const SPOTLIGHT_DECKS: SpotlightDeck[] = [
     description: 'Skip the small talk with fun, effortless questions anyone can answer.',
     cardCount: 10,
     plays: 'New deck',
-    textureUrl: 'https://worker.aitherjamstudio.workers.dev/api/assets/textures/ice_breaker_zero_awkward.webp',
+    textureUrl: 'https://pub-46173bd311ec437d9612f2a3a541f353.r2.dev/textures/ice_breaker_zero_awkward.webp',
     modelUrl: './3D/models/default_box.glb',
   },
   {
@@ -63,7 +63,7 @@ const SPOTLIGHT_DECKS: SpotlightDeck[] = [
     description: 'Unpredictable, witty prompts that skip boring intros and jump straight into fun.',
     cardCount: 10,
     plays: 'New deck',
-    textureUrl: 'https://worker.aitherjamstudio.workers.dev/api/assets/textures/ice_breaker_wild_openers.webp',
+    textureUrl: 'https://pub-46173bd311ec437d9612f2a3a541f353.r2.dev/textures/ice_breaker_wild_openers.webp',
     modelUrl: './3D/models/default_box.glb',
   },
 ];
