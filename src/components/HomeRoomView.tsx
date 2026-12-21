@@ -251,18 +251,18 @@ export const HomeRoomView: React.FC = () => {
           }
         });
 
-        // Place orbit target at room center, slightly below midpoint (table/eye level)
-        defaultTarget.set(center.x, box.min.y + size.y * 0.42, center.z);
+        // Place camera at front of room looking toward the back window (matches reference view)
+        defaultTarget.set(center.x, box.min.y + size.y * 0.43, center.z - size.z * 0.12);
         defaultCamPos.set(
-          center.x + size.x * 0.12,
-          box.min.y + size.y * 0.56,
-          center.z + size.z * 0.28
+          center.x,
+          box.min.y + size.y * 0.46,
+          box.max.z - size.z * 0.14
         );
 
         camera.position.copy(defaultCamPos);
         controls.target.copy(defaultTarget);
-        controls.minDistance = 0.25;
-        controls.maxDistance = Math.min(size.x, size.z) * 0.45;
+        controls.minDistance = 0.35;
+        controls.maxDistance = Math.max(size.x, size.z) * 0.55;
         controls.update();
 
         setIsLoading(false);
