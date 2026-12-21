@@ -5,12 +5,19 @@ import { Coin3D } from './Coin3D';
 import { DiamondIcon } from './DiamondIcon';
 
 export const TopNav: React.FC = () => {
-  const { setScreen, coins, diamonds, showToast, currentUser, isGuest, loginWithGoogle } = useGameStore();
+  const { currentScreen, setScreen, coins, diamonds, showToast, currentUser, isGuest, loginWithGoogle } = useGameStore();
   const rawBase = import.meta.env.BASE_URL || './';
   const baseUrl = rawBase.endsWith('/') ? rawBase : `${rawBase}/`;
+  const isHome3D = currentScreen === 'home';
 
   return (
-    <header className="sticky top-0 z-30 w-full bg-transparent backdrop-blur-md py-2.5 sm:py-3 flex items-center justify-between gap-2 select-none transition-all">
+    <header
+      className={`sticky top-0 z-30 w-full py-2.5 sm:py-3 flex items-center justify-between gap-2 select-none transition-all ${
+        isHome3D
+          ? 'px-3.5 sm:px-6 bg-gradient-to-b from-[#11031D]/85 via-[#11031D]/45 to-transparent backdrop-blur-[2px]'
+          : 'bg-transparent backdrop-blur-md'
+      }`}
+    >
       {/* Left: User Avatar (Profile Page Button) */}
       <button 
         onClick={() => setScreen('profile')}

@@ -30,18 +30,21 @@ export const App: React.FC = () => {
   }, []);
 
   const isFullBleedAuth = currentScreen === 'welcome' || currentScreen === 'profile-setup';
+  const isHome3D = currentScreen === 'home';
 
   return (
-    <div className={`min-h-[100dvh] ${currentScreen === 'profile-setup' ? 'bg-[#07000E]' : 'bg-[#11031D]'} text-white flex flex-col items-center font-comfortaa relative selection:bg-accent selection:text-white`}>
-      {/* Game Ambient Background (excluded from login & profile setup) */}
-      {!isFullBleedAuth && <GameBackground />}
+    <div className={`${isHome3D ? 'h-[100dvh] overflow-hidden' : 'min-h-[100dvh]'} ${currentScreen === 'profile-setup' ? 'bg-[#07000E]' : 'bg-[#11031D]'} text-white flex flex-col items-center font-comfortaa relative selection:bg-accent selection:text-white`}>
+      {/* Game Ambient Background (excluded from login, profile setup & full-bleed 3D home) */}
+      {!isFullBleedAuth && !isHome3D && <GameBackground />}
 
-      {/* Main Responsive Wrapper (Full-bleed on welcome & profile-setup; responsive max-width elsewhere) */}
+      {/* Main Responsive Wrapper (Full-bleed on welcome, profile-setup & home 3D; responsive max-width elsewhere) */}
       <div
         className={
           isFullBleedAuth
             ? 'w-full min-h-[100dvh] flex flex-col relative z-10'
-            : 'w-full max-w-md sm:max-w-3xl lg:max-w-5xl xl:max-w-6xl min-h-screen flex flex-col px-3.5 sm:px-6 lg:px-8 relative z-10 transition-all duration-300'
+            : isHome3D
+              ? 'w-full h-[100dvh] overflow-hidden flex flex-col relative z-10'
+              : 'w-full max-w-md sm:max-w-3xl lg:max-w-5xl xl:max-w-6xl min-h-screen flex flex-col px-3.5 sm:px-6 lg:px-8 relative z-10 transition-all duration-300'
         }
       >
         

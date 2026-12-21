@@ -34,8 +34,9 @@ export const BottomNav: React.FC = () => {
   ];
 
   return (
-    <nav className="fixed bottom-0 inset-x-0 z-40 flex justify-center pointer-events-none">
-      <div className="w-full max-w-md sm:max-w-xl md:max-w-2xl bg-[#1A1444]/95 backdrop-blur-2xl border-t border-x border-white/15 rounded-t-3xl shadow-[0_-8px_30px_rgba(7,3,22,0.75)] px-3 sm:px-7 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] flex items-end justify-between pointer-events-auto overflow-visible">
+    <nav className="fixed bottom-0 inset-x-0 z-40 pointer-events-none">
+      <div className="w-full bg-[#1A1444]/95 backdrop-blur-2xl border-t border-white/15 shadow-[0_-8px_30px_rgba(7,3,22,0.75)] pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] pointer-events-auto overflow-visible">
+        <div className="w-full max-w-xl mx-auto px-3 sm:px-7 flex items-end justify-between overflow-visible">
         {tabs.map(({ id, label, beforeIcon, afterIcon }) => {
           const isActive = currentScreen === id;
           return (
@@ -64,6 +65,7 @@ export const BottomNav: React.FC = () => {
             </button>
           );
         })}
+        </div>
       </div>
     </nav>
   );
