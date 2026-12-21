@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import {
   Loader2,
   Sun,
@@ -138,7 +137,12 @@ const DEFAULT_DRESS: CharacterDressState = {
   accessory: 'Round Glasses',
 };
 
-function classifySlot(slotName: string): { label: string; category: Exclude<SlotCategory, 'all'>; emoji: string; defaultItemName: string } {
+function classifySlot(slotName: string): {
+  label: string;
+  category: Exclude<SlotCategory, 'all'>;
+  emoji: string;
+  defaultItemName: string;
+} {
   const n = slotName.toLowerCase();
   if (n.includes('sofa')) return { label: 'Sofa', category: 'seating', emoji: '🛋️', defaultItemName: 'Modern Linen Sofa' };
   if (n.includes('chair')) return { label: `Chair ${slotName.slice(-2)}`, category: 'seating', emoji: '🪑', defaultItemName: 'Accent Lounge Chair' };
@@ -236,7 +240,6 @@ export const HomeRoomView: React.FC = () => {
   const [selectedSlot, setSelectedSlot] = useState<string | null>(null);
   const [placedSlots, setPlacedSlots] = useState<Record<string, boolean>>({});
   const [projectedSlots, setProjectedSlots] = useState<ProjectedSlot[]>([]);
-  const [moveMode, setMoveMode] = useState<'orbit' | 'walk'>('orbit');
   const [viewIndex, setViewIndex] = useState(0);
 
   // Character dress customization state
@@ -250,11 +253,18 @@ export const HomeRoomView: React.FC = () => {
     }
   });
 
+  // Continuous hold input state for smooth movement & looking
+  const inputStateRef = useRef({
+    moveForward: 0, // +1 forward, -1 backward
+    moveStrafe: 0,  // +1 right, -1 left
+    lookYaw: 0,     // +1 left, -1 right
+    lookPitch: 0,   // +1 up, -1 down
+  });
+
   const sceneRefs = useRef<{
     scene: THREE.Scene;
     renderer: THREE.WebGLRenderer;
     camera: THREE.PerspectiveCamera;
-    controls: OrbitControls;
     ambient: THREE.AmbientLight;
     hemi: THREE.HemisphereLight;
     sun: THREE.DirectionalLight;
@@ -265,8 +275,10 @@ export const HomeRoomView: React.FC = () => {
     slotMeshes: THREE.Mesh[];
     placedGroup: THREE.Group;
     roomBounds: { center: THREE.Vector3; size: THREE.Vector3; min: THREE.Vector3; max: THREE.Vector3 } | null;
+    camState: { yaw: number; pitch: number; targetYaw: number; targetPitch: number };
     defaultCamPos: THREE.Vector3;
-    defaultTarget: THREE.Vector3;
+    defaultYaw: number;
+    defaultPitch: number;
   } | null>(null);
 
   const slotsMetaRef = useRef<SlotMeta[]>([]);
@@ -309,7 +321,8 @@ export const HomeRoomView: React.FC = () => {
       0.05,
       80
     );
-    camera.position.set(0, 1.5, 2.8);
+    camera.rotation.order = 'YXZ';
+    camera.position.set(0, 1.48, 2.8);
 
     const renderer = new THREE.WebGLRenderer({
       antialias: true,
@@ -321,15 +334,6 @@ export const HomeRoomView: React.FC = () => {
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = initial.exposure;
     container.appendChild(renderer.domElement);
-
-    const controls = new OrbitControls(camera, renderer.domElement);
-    controls.enableDamping = true;
-    controls.dampingFactor = 0.07;
-    controls.enablePan = false;
-    controls.rotateSpeed = 0.65;
-    controls.zoomSpeed = 0.8;
-    controls.minPolarAngle = Math.PI * 0.2;
-    controls.maxPolarAngle = Math.PI * 0.66;
 
     const ambient = new THREE.AmbientLight(initial.ambientColor, initial.ambientIntensity);
     scene.add(ambient);
@@ -370,14 +374,15 @@ export const HomeRoomView: React.FC = () => {
     scene.add(placedGroup);
     const slotMeshes: THREE.Mesh[] = [];
 
-    const defaultCamPos = new THREE.Vector3(0, 1.5, 2.8);
-    const defaultTarget = new THREE.Vector3(0, 1.3, 0);
+    const camState = { yaw: 0, pitch: -0.04, targetYaw: 0, targetPitch: -0.04 };
+    const defaultCamPos = new THREE.Vector3(0, 1.48, 2.95);
+    const defaultYaw = 0;
+    const defaultPitch = -0.04;
 
     sceneRefs.current = {
       scene,
       renderer,
       camera,
-      controls,
       ambient,
       hemi,
       sun,
@@ -388,8 +393,10 @@ export const HomeRoomView: React.FC = () => {
       slotMeshes,
       placedGroup,
       roomBounds: null,
+      camState,
       defaultCamPos,
-      defaultTarget,
+      defaultYaw,
+      defaultPitch,
     };
 
     const loader = new GLTFLoader();
@@ -492,18 +499,13 @@ export const HomeRoomView: React.FC = () => {
 
         setSlotsMeta(collectedSlots);
 
-        defaultTarget.set(center.x, box.min.y + size.y * 0.43, center.z - size.z * 0.12);
-        defaultCamPos.set(
-          center.x,
-          box.min.y + size.y * 0.46,
-          box.max.z - size.z * 0.12
-        );
-
+        defaultCamPos.set(center.x, box.min.y + 1.48, box.max.z - size.z * 0.14);
         camera.position.copy(defaultCamPos);
-        controls.target.copy(defaultTarget);
-        controls.minDistance = 0.35;
-        controls.maxDistance = Math.max(size.x, size.z) * 0.55;
-        controls.update();
+        camState.yaw = defaultYaw;
+        camState.pitch = defaultPitch;
+        camState.targetYaw = defaultYaw;
+        camState.targetPitch = defaultPitch;
+        camera.rotation.set(camState.pitch, camState.yaw, 0, 'YXZ');
 
         setIsLoading(false);
       },
@@ -516,15 +518,31 @@ export const HomeRoomView: React.FC = () => {
       }
     );
 
+    // First-person drag-to-look (in-place head rotation, never clips outside room)
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
+    let isDraggingLook = false;
     let pointerDownPos = { x: 0, y: 0 };
+    let prevPointer = { x: 0, y: 0 };
 
     const onPointerDown = (e: PointerEvent) => {
+      isDraggingLook = true;
       pointerDownPos = { x: e.clientX, y: e.clientY };
+      prevPointer = { x: e.clientX, y: e.clientY };
+    };
+
+    const onPointerMove = (e: PointerEvent) => {
+      if (!isDraggingLook) return;
+      const dx = e.clientX - prevPointer.x;
+      const dy = e.clientY - prevPointer.y;
+      prevPointer = { x: e.clientX, y: e.clientY };
+
+      camState.targetYaw += dx * 0.0042;
+      camState.targetPitch = Math.max(-0.85, Math.min(0.75, camState.targetPitch + dy * 0.0038));
     };
 
     const onPointerUp = (e: PointerEvent) => {
+      isDraggingLook = false;
       if (!slotMarkersGroup.visible || slotMeshes.length === 0) return;
       const dist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
       if (dist > 8) return;
@@ -542,15 +560,54 @@ export const HomeRoomView: React.FC = () => {
     };
 
     renderer.domElement.addEventListener('pointerdown', onPointerDown);
-    renderer.domElement.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', onPointerUp);
 
     let animId = 0;
     let frameTick = 0;
+    let lastTime = performance.now();
     const tmpVec = new THREE.Vector3();
+    const forwardVec = new THREE.Vector3();
+    const rightVec = new THREE.Vector3();
 
-    const animate = () => {
+    const animate = (now: number) => {
       animId = requestAnimationFrame(animate);
-      controls.update();
+      const dt = Math.min((now - lastTime) / 1000, 0.05);
+      lastTime = now;
+
+      const inp = inputStateRef.current;
+
+      // Continuous press-and-hold LOOK D-pad
+      if (inp.lookYaw !== 0) {
+        camState.targetYaw += inp.lookYaw * 1.45 * dt;
+      }
+      if (inp.lookPitch !== 0) {
+        camState.targetPitch = Math.max(
+          -0.85,
+          Math.min(0.75, camState.targetPitch + inp.lookPitch * 1.15 * dt)
+        );
+      }
+
+      // Smooth damped rotation interpolation
+      const rotLerp = Math.min(1, dt * 12);
+      camState.yaw += (camState.targetYaw - camState.yaw) * rotLerp;
+      camState.pitch += (camState.targetPitch - camState.pitch) * rotLerp;
+      camera.rotation.set(camState.pitch, camState.yaw, 0, 'YXZ');
+
+      // Continuous press-and-hold MOVE D-pad along floor plane (clamped inside room walls)
+      const bounds = sceneRefs.current?.roomBounds;
+      if ((inp.moveForward !== 0 || inp.moveStrafe !== 0) && bounds) {
+        const walkSpeed = 2.6;
+        forwardVec.set(-Math.sin(camState.yaw), 0, -Math.cos(camState.yaw));
+        rightVec.set(Math.cos(camState.yaw), 0, -Math.sin(camState.yaw));
+
+        camera.position.addScaledVector(forwardVec, inp.moveForward * walkSpeed * dt);
+        camera.position.addScaledVector(rightVec, inp.moveStrafe * walkSpeed * dt);
+
+        camera.position.x = Math.max(bounds.min.x + 0.55, Math.min(bounds.max.x - 0.55, camera.position.x));
+        camera.position.z = Math.max(bounds.min.z + 0.55, Math.min(bounds.max.z - 0.55, camera.position.z));
+      }
+
       renderer.render(scene, camera);
 
       // Project 3D slots to 2D screen badges every 2 frames
@@ -561,7 +618,7 @@ export const HomeRoomView: React.FC = () => {
         const cat = activeCategoryRef.current;
         const nextProjected: ProjectedSlot[] = slotsMetaRef.current
           .filter((s) => cat === 'all' || s.category === cat)
-          .slice(0, 8) // Keep floating badges uncluttered on mobile
+          .slice(0, 8)
           .map((s) => {
             tmpVec.copy(s.worldPos);
             tmpVec.y += s.name.includes('wall_art') ? 0.0 : 0.28;
@@ -581,7 +638,7 @@ export const HomeRoomView: React.FC = () => {
         setProjectedSlots(nextProjected);
       }
     };
-    animate();
+    animId = requestAnimationFrame(animate);
 
     const handleResize = () => {
       if (!container) return;
@@ -600,8 +657,8 @@ export const HomeRoomView: React.FC = () => {
       cancelAnimationFrame(animId);
       resizeObserver.disconnect();
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);
-      renderer.domElement.removeEventListener('pointerup', onPointerUp);
-      controls.dispose();
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerUp);
       ringGeo.dispose();
       ringMat.dispose();
       if (renderer.domElement.parentNode === container) {
@@ -678,39 +735,6 @@ export const HomeRoomView: React.FC = () => {
     });
   };
 
-  const handleLookStep = (yawDelta: number, pitchDelta: number) => {
-    const refs = sceneRefs.current;
-    if (!refs) return;
-    const offset = refs.camera.position.clone().sub(refs.controls.target);
-    const spherical = new THREE.Spherical().setFromVector3(offset);
-    spherical.theta += yawDelta;
-    spherical.phi = Math.max(Math.PI * 0.2, Math.min(Math.PI * 0.66, spherical.phi + pitchDelta));
-    offset.setFromSpherical(spherical);
-    refs.camera.position.copy(refs.controls.target).add(offset);
-    refs.controls.update();
-  };
-
-  const handleMoveStep = (forward: number, strafe: number) => {
-    const refs = sceneRefs.current;
-    if (!refs || !refs.roomBounds) return;
-    const dir = new THREE.Vector3();
-    refs.camera.getWorldDirection(dir);
-    dir.y = 0;
-    dir.normalize();
-    const right = new THREE.Vector3().crossVectors(dir, new THREE.Vector3(0, 1, 0)).normalize();
-
-    const delta = dir.multiplyScalar(forward).add(right.multiplyScalar(strafe));
-    const nextCam = refs.camera.position.clone().add(delta);
-    const b = refs.roomBounds;
-    // Clamp inside room walls
-    nextCam.x = Math.max(b.min.x + 0.6, Math.min(b.max.x - 0.6, nextCam.x));
-    nextCam.z = Math.max(b.min.z + 0.6, Math.min(b.max.z - 0.6, nextCam.z));
-    const applied = nextCam.clone().sub(refs.camera.position);
-    refs.camera.position.copy(nextCam);
-    refs.controls.target.add(applied);
-    refs.controls.update();
-  };
-
   const handleCycleView = () => {
     const refs = sceneRefs.current;
     if (!refs || !refs.roomBounds) return;
@@ -718,39 +742,44 @@ export const HomeRoomView: React.FC = () => {
     const views = [
       {
         name: 'Room View',
-        pos: new THREE.Vector3(center.x, min.y + size.y * 0.46, max.z - size.z * 0.12),
-        target: new THREE.Vector3(center.x, min.y + size.y * 0.43, center.z - size.z * 0.12),
+        pos: new THREE.Vector3(center.x, min.y + 1.48, max.z - size.z * 0.14),
+        yaw: 0,
+        pitch: -0.04,
       },
       {
         name: 'Table View',
-        pos: new THREE.Vector3(center.x, min.y + size.y * 0.42, center.z + 1.55),
-        target: new THREE.Vector3(center.x, min.y + 0.45, center.z + 0.15),
+        pos: new THREE.Vector3(center.x, min.y + 1.38, center.z + 1.65),
+        yaw: 0,
+        pitch: -0.35,
       },
       {
         name: 'Fireplace',
-        pos: new THREE.Vector3(center.x + 1.3, min.y + size.y * 0.45, center.z + 0.4),
-        target: new THREE.Vector3(min.x + 0.4, min.y + 1.0, center.z),
+        pos: new THREE.Vector3(center.x + 1.15, min.y + 1.45, center.z + 0.35),
+        yaw: Math.PI / 2 - 0.15,
+        pitch: -0.1,
       },
       {
-        name: 'Window',
-        pos: new THREE.Vector3(center.x, min.y + size.y * 0.46, center.z + 0.6),
-        target: new THREE.Vector3(center.x, min.y + 1.4, min.z + 0.2),
+        name: 'Door & Art',
+        pos: new THREE.Vector3(center.x - 1.0, min.y + 1.45, center.z + 0.4),
+        yaw: -Math.PI / 2 + 0.1,
+        pitch: -0.05,
       },
     ];
     const nextIdx = (viewIndex + 1) % views.length;
     setViewIndex(nextIdx);
-    refs.camera.position.copy(views[nextIdx].pos);
-    refs.controls.target.copy(views[nextIdx].target);
-    refs.controls.update();
-    showToast(`Camera: ${views[nextIdx].name}`);
+    const v = views[nextIdx];
+    refs.camera.position.copy(v.pos);
+    refs.camState.targetYaw = v.yaw;
+    refs.camState.targetPitch = v.pitch;
+    showToast(`Camera: ${v.name}`);
   };
 
   const handleResetView = () => {
     const refs = sceneRefs.current;
     if (!refs) return;
     refs.camera.position.copy(refs.defaultCamPos);
-    refs.controls.target.copy(refs.defaultTarget);
-    refs.controls.update();
+    refs.camState.targetYaw = refs.defaultYaw;
+    refs.camState.targetPitch = refs.defaultPitch;
     setViewIndex(0);
   };
 
@@ -759,6 +788,25 @@ export const HomeRoomView: React.FC = () => {
     setShowDressModal(false);
     showToast(`Saved ${dress.outfit} character style!`);
   };
+
+  const bindHold = (
+    key: keyof typeof inputStateRef.current,
+    val: number
+  ) => ({
+    onPointerDown: (e: React.PointerEvent) => {
+      e.stopPropagation();
+      inputStateRef.current[key] = val;
+    },
+    onPointerUp: () => {
+      inputStateRef.current[key] = 0;
+    },
+    onPointerLeave: () => {
+      inputStateRef.current[key] = 0;
+    },
+    onPointerCancel: () => {
+      inputStateRef.current[key] = 0;
+    },
+  });
 
   const selectedSlotMeta = slotsMeta.find((s) => s.name === selectedSlot);
 
@@ -863,7 +911,7 @@ export const HomeRoomView: React.FC = () => {
         </div>
       </div>
 
-      {/* Top Collapsible ROOM SLOTS Panel (matches reference mockup) */}
+      {/* Top Collapsible ROOM SLOTS Panel */}
       {showSlotsDrawer && (
         <div className="fixed top-[104px] sm:top-[114px] inset-x-3 sm:inset-x-5 z-20 rounded-2xl bg-[#140B24]/82 backdrop-blur-xl border border-white/15 shadow-2xl p-2.5 pointer-events-auto">
           <div className="flex items-center justify-between gap-2 mb-1.5 px-1">
@@ -883,7 +931,6 @@ export const HomeRoomView: React.FC = () => {
             </div>
           </div>
 
-          {/* Category Filter Tabs */}
           <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1.5">
             {([
               { id: 'all', label: 'All Slots' },
@@ -907,7 +954,6 @@ export const HomeRoomView: React.FC = () => {
             ))}
           </div>
 
-          {/* Horizontal Scrollable Slot Cards */}
           <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pt-0.5">
             {filteredSlots.map((slot) => {
               const isPlaced = !!placedSlots[slot.name];
@@ -949,7 +995,7 @@ export const HomeRoomView: React.FC = () => {
         </div>
       )}
 
-      {/* Selected Slot Quick Bar (when a slot is tapped) */}
+      {/* Selected Slot Quick Bar */}
       {selectedSlotMeta && (
         <div className="fixed bottom-[106px] left-1/2 -translate-x-1/2 z-20 px-3.5 py-2 rounded-2xl bg-[#140B24]/90 border border-white/20 backdrop-blur-xl shadow-2xl flex items-center gap-3 pointer-events-auto">
           <span className="text-base">{selectedSlotMeta.emoji}</span>
@@ -984,57 +1030,49 @@ export const HomeRoomView: React.FC = () => {
         </div>
       )}
 
-      {/* Bottom Controls: Left Look D-Pad + Mode/View, Right Move D-Pad */}
+      {/* Bottom Controls: Press-and-Hold LOOK D-Pad + View/Walk, Right Press-and-Hold MOVE D-Pad */}
       <div className="fixed bottom-4 inset-x-3 sm:inset-x-5 z-20 flex items-end justify-between pointer-events-none">
-        {/* Left: LOOK D-pad + Walk/View pills */}
         <div className="flex items-end gap-2.5 pointer-events-auto">
-          <div className="w-20 h-20 rounded-full bg-[#140B24]/70 border border-white/20 backdrop-blur-md shadow-xl relative flex items-center justify-center">
+          <div className="w-20 h-20 rounded-full bg-[#140B24]/70 border border-white/20 backdrop-blur-md shadow-xl relative flex items-center justify-center touch-none">
             <button
-              onClick={() => handleLookStep(0, -0.14)}
-              className="absolute top-1 left-1/2 -translate-x-1/2 text-white/80 hover:text-white p-0.5"
+              {...bindHold('lookPitch', 1)}
+              className="absolute top-1 left-1/2 -translate-x-1/2 text-white/80 hover:text-white p-1 active:scale-125"
               aria-label="Look Up"
             >
               <ChevronUp className="w-4 h-4" />
             </button>
             <button
-              onClick={() => handleLookStep(0, 0.14)}
-              className="absolute bottom-1 left-1/2 -translate-x-1/2 text-white/80 hover:text-white p-0.5"
+              {...bindHold('lookPitch', -1)}
+              className="absolute bottom-1 left-1/2 -translate-x-1/2 text-white/80 hover:text-white p-1 active:scale-125"
               aria-label="Look Down"
             >
               <ChevronDown className="w-4 h-4" />
             </button>
             <button
-              onClick={() => handleLookStep(0.22, 0)}
-              className="absolute left-1 top-1/2 -translate-y-1/2 text-white/80 hover:text-white p-0.5"
+              {...bindHold('lookYaw', 1)}
+              className="absolute left-1 top-1/2 -translate-y-1/2 text-white/80 hover:text-white p-1 active:scale-125"
               aria-label="Look Left"
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
             <button
-              onClick={() => handleLookStep(-0.22, 0)}
-              className="absolute right-1 top-1/2 -translate-y-1/2 text-white/80 hover:text-white p-0.5"
+              {...bindHold('lookYaw', -1)}
+              className="absolute right-1 top-1/2 -translate-y-1/2 text-white/80 hover:text-white p-1 active:scale-125"
               aria-label="Look Right"
             >
               <ChevronRight className="w-4 h-4" />
             </button>
-            <div className="flex flex-col items-center">
+            <div className="flex flex-col items-center pointer-events-none">
               <Eye className="w-4 h-4 text-purple-200" />
               <span className="text-[8px] font-extrabold text-purple-200/80">LOOK</span>
             </div>
           </div>
 
           <div className="flex flex-col gap-1.5 mb-1">
-            <button
-              onClick={() => setMoveMode((m) => (m === 'orbit' ? 'walk' : 'orbit'))}
-              className={`px-2.5 py-1.5 rounded-xl border backdrop-blur-md text-[10px] font-extrabold flex items-center gap-1.5 shadow-lg ${
-                moveMode === 'walk'
-                  ? 'bg-[#9D50FF]/85 border-white/40 text-white'
-                  : 'bg-[#140B24]/75 border-white/20 text-purple-100'
-              }`}
-            >
+            <div className="px-2.5 py-1 rounded-xl bg-[#140B24]/75 border border-white/15 backdrop-blur-md text-[10px] font-extrabold text-emerald-300 flex items-center gap-1.5 shadow-lg">
               <Footprints className="w-3.5 h-3.5" />
-              <span>{moveMode === 'walk' ? 'Walk: On' : 'Orbit'}</span>
-            </button>
+              <span>Walk</span>
+            </div>
             <button
               onClick={handleCycleView}
               className="px-2.5 py-1.5 rounded-xl bg-[#140B24]/75 border border-white/20 backdrop-blur-md text-[10px] font-extrabold text-purple-100 flex items-center gap-1.5 shadow-lg hover:bg-[#1E1036]"
@@ -1045,37 +1083,37 @@ export const HomeRoomView: React.FC = () => {
           </div>
         </div>
 
-        {/* Right: MOVE D-pad */}
-        <div className="w-20 h-20 rounded-full bg-[#140B24]/70 border border-white/20 backdrop-blur-md shadow-xl relative flex items-center justify-center pointer-events-auto">
+        {/* Right: Press-and-Hold MOVE D-pad */}
+        <div className="w-20 h-20 rounded-full bg-[#140B24]/70 border border-white/20 backdrop-blur-md shadow-xl relative flex items-center justify-center pointer-events-auto touch-none">
           <button
-            onClick={() => handleMoveStep(0.55, 0)}
-            className="absolute top-1 left-1/2 -translate-x-1/2 text-white/80 hover:text-white p-0.5"
+            {...bindHold('moveForward', 1)}
+            className="absolute top-1 left-1/2 -translate-x-1/2 text-white/80 hover:text-white p-1 active:scale-125"
             aria-label="Move Forward"
           >
             <ChevronUp className="w-4 h-4" />
           </button>
           <button
-            onClick={() => handleMoveStep(-0.55, 0)}
-            className="absolute bottom-1 left-1/2 -translate-x-1/2 text-white/80 hover:text-white p-0.5"
+            {...bindHold('moveForward', -1)}
+            className="absolute bottom-1 left-1/2 -translate-x-1/2 text-white/80 hover:text-white p-1 active:scale-125"
             aria-label="Move Backward"
           >
             <ChevronDown className="w-4 h-4" />
           </button>
           <button
-            onClick={() => handleMoveStep(0, -0.55)}
-            className="absolute left-1 top-1/2 -translate-y-1/2 text-white/80 hover:text-white p-0.5"
+            {...bindHold('moveStrafe', -1)}
+            className="absolute left-1 top-1/2 -translate-y-1/2 text-white/80 hover:text-white p-1 active:scale-125"
             aria-label="Move Left"
           >
             <ChevronLeft className="w-4 h-4" />
           </button>
           <button
-            onClick={() => handleMoveStep(0, 0.55)}
-            className="absolute right-1 top-1/2 -translate-y-1/2 text-white/80 hover:text-white p-0.5"
+            {...bindHold('moveStrafe', 1)}
+            className="absolute right-1 top-1/2 -translate-y-1/2 text-white/80 hover:text-white p-1 active:scale-125"
             aria-label="Move Right"
           >
             <ChevronRight className="w-4 h-4" />
           </button>
-          <div className="flex flex-col items-center">
+          <div className="flex flex-col items-center pointer-events-none">
             <span className="w-4 h-4 rounded-full bg-white/25 border border-white/40" />
             <span className="text-[8px] font-extrabold text-purple-200/80 mt-0.5">MOVE</span>
           </div>
@@ -1099,7 +1137,6 @@ export const HomeRoomView: React.FC = () => {
               </button>
             </div>
 
-            {/* Live Style Summary Preview */}
             <div className="p-3 rounded-2xl bg-white/5 border border-white/10 flex items-center gap-3">
               <div
                 className="w-12 h-12 rounded-2xl border-2 border-white/30 flex items-center justify-center text-xl shadow-inner"
@@ -1115,7 +1152,6 @@ export const HomeRoomView: React.FC = () => {
               </div>
             </div>
 
-            {/* Outfit Style */}
             <div>
               <label className="text-[10px] font-bold uppercase text-purple-200/70">Outfit Style</label>
               <div className="grid grid-cols-2 gap-1.5 mt-1">
@@ -1135,7 +1171,6 @@ export const HomeRoomView: React.FC = () => {
               </div>
             </div>
 
-            {/* Top Color */}
             <div>
               <label className="text-[10px] font-bold uppercase text-purple-200/70">Top / Jacket Color</label>
               <div className="flex items-center gap-2 mt-1">
@@ -1152,7 +1187,6 @@ export const HomeRoomView: React.FC = () => {
               </div>
             </div>
 
-            {/* Headwear & Accessory */}
             <div className="grid grid-cols-2 gap-2">
               <div>
                 <label className="text-[10px] font-bold uppercase text-purple-200/70">Headwear</label>
