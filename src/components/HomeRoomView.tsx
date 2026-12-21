@@ -14,10 +14,6 @@ import {
   Eye,
   Footprints,
   Camera,
-  ChevronUp,
-  ChevronDown,
-  ChevronLeft,
-  ChevronRight,
   Trash2,
   Check,
   X,
@@ -135,6 +131,96 @@ const DEFAULT_DRESS: CharacterDressState = {
   bottomColor: '#1E293B',
   headwear: 'None',
   accessory: 'Round Glasses',
+};
+
+interface VirtualJoystickProps {
+  label: string;
+  icon?: React.ReactNode;
+  accentClass?: string;
+  onChange: (nx: number, ny: number) => void;
+}
+
+const VirtualJoystick: React.FC<VirtualJoystickProps> = ({
+  label,
+  icon,
+  accentClass = 'from-[#9D50FF] to-[#38E1FF]',
+  onChange,
+}) => {
+  const baseRef = useRef<HTMLDivElement>(null);
+  const [knobOffset, setKnobOffset] = useState({ x: 0, y: 0 });
+  const [active, setActive] = useState(false);
+  const pointerIdRef = useRef<number | null>(null);
+  const maxRadius = 34;
+
+  const updateStick = (clientX: number, clientY: number) => {
+    const el = baseRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    let dx = clientX - cx;
+    let dy = clientY - cy;
+    const dist = Math.hypot(dx, dy);
+    if (dist > maxRadius) {
+      dx = (dx / dist) * maxRadius;
+      dy = (dy / dist) * maxRadius;
+    }
+    setKnobOffset({ x: dx, y: dy });
+    // nx: -1 left .. +1 right, ny: +1 up .. -1 down
+    onChange(dx / maxRadius, -dy / maxRadius);
+  };
+
+  const resetStick = () => {
+    pointerIdRef.current = null;
+    setActive(false);
+    setKnobOffset({ x: 0, y: 0 });
+    onChange(0, 0);
+  };
+
+  return (
+    <div
+      ref={baseRef}
+      onPointerDown={(e) => {
+        e.stopPropagation();
+        pointerIdRef.current = e.pointerId;
+        e.currentTarget.setPointerCapture(e.pointerId);
+        setActive(true);
+        updateStick(e.clientX, e.clientY);
+      }}
+      onPointerMove={(e) => {
+        if (pointerIdRef.current !== e.pointerId) return;
+        e.stopPropagation();
+        updateStick(e.clientX, e.clientY);
+      }}
+      onPointerUp={(e) => {
+        if (pointerIdRef.current !== e.pointerId) return;
+        e.stopPropagation();
+        resetStick();
+      }}
+      onPointerCancel={resetStick}
+      className={`w-28 h-28 sm:w-32 sm:h-32 rounded-full bg-[#140B24]/65 border-2 ${
+        active ? 'border-[#38E1FF]/80 bg-[#1A0E30]/80' : 'border-white/20'
+      } backdrop-blur-md shadow-2xl relative flex items-center justify-center touch-none select-none transition-colors`}
+    >
+      {/* Subtle inner guide ring */}
+      <div className="w-16 h-16 rounded-full border border-white/10 pointer-events-none" />
+
+      {/* Draggable Thumb Knob */}
+      <div
+        style={{
+          transform: `translate(${knobOffset.x}px, ${knobOffset.y}px)`,
+        }}
+        className={`absolute w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-gradient-to-br ${accentClass} border-2 border-white/75 shadow-[0_4px_18px_rgba(56,225,255,0.45)] flex flex-col items-center justify-center pointer-events-none ${
+          active ? 'scale-105' : 'transition-transform duration-150'
+        }`}
+      >
+        {icon}
+        <span className="text-[8px] sm:text-[9px] font-black text-white tracking-wider leading-none mt-0.5">
+          {label}
+        </span>
+      </div>
+    </div>
+  );
 };
 
 function classifySlot(slotName: string): {
@@ -789,25 +875,6 @@ export const HomeRoomView: React.FC = () => {
     showToast(`Saved ${dress.outfit} character style!`);
   };
 
-  const bindHold = (
-    key: keyof typeof inputStateRef.current,
-    val: number
-  ) => ({
-    onPointerDown: (e: React.PointerEvent) => {
-      e.stopPropagation();
-      inputStateRef.current[key] = val;
-    },
-    onPointerUp: () => {
-      inputStateRef.current[key] = 0;
-    },
-    onPointerLeave: () => {
-      inputStateRef.current[key] = 0;
-    },
-    onPointerCancel: () => {
-      inputStateRef.current[key] = 0;
-    },
-  });
-
   const selectedSlotMeta = slotsMeta.find((s) => s.name === selectedSlot);
 
   return (
@@ -1030,45 +1097,20 @@ export const HomeRoomView: React.FC = () => {
         </div>
       )}
 
-      {/* Bottom Controls: Press-and-Hold LOOK D-Pad + View/Walk, Right Press-and-Hold MOVE D-Pad */}
+      {/* Bottom Controls: Larger Analog Drag Joysticks for LOOK (left) & MOVE (right) */}
       <div className="fixed bottom-4 inset-x-3 sm:inset-x-5 z-20 flex items-end justify-between pointer-events-none">
         <div className="flex items-end gap-2.5 pointer-events-auto">
-          <div className="w-20 h-20 rounded-full bg-[#140B24]/70 border border-white/20 backdrop-blur-md shadow-xl relative flex items-center justify-center touch-none">
-            <button
-              {...bindHold('lookPitch', 1)}
-              className="absolute top-1 left-1/2 -translate-x-1/2 text-white/80 hover:text-white p-1 active:scale-125"
-              aria-label="Look Up"
-            >
-              <ChevronUp className="w-4 h-4" />
-            </button>
-            <button
-              {...bindHold('lookPitch', -1)}
-              className="absolute bottom-1 left-1/2 -translate-x-1/2 text-white/80 hover:text-white p-1 active:scale-125"
-              aria-label="Look Down"
-            >
-              <ChevronDown className="w-4 h-4" />
-            </button>
-            <button
-              {...bindHold('lookYaw', 1)}
-              className="absolute left-1 top-1/2 -translate-y-1/2 text-white/80 hover:text-white p-1 active:scale-125"
-              aria-label="Look Left"
-            >
-              <ChevronLeft className="w-4 h-4" />
-            </button>
-            <button
-              {...bindHold('lookYaw', -1)}
-              className="absolute right-1 top-1/2 -translate-y-1/2 text-white/80 hover:text-white p-1 active:scale-125"
-              aria-label="Look Right"
-            >
-              <ChevronRight className="w-4 h-4" />
-            </button>
-            <div className="flex flex-col items-center pointer-events-none">
-              <Eye className="w-4 h-4 text-purple-200" />
-              <span className="text-[8px] font-extrabold text-purple-200/80">LOOK</span>
-            </div>
-          </div>
+          <VirtualJoystick
+            label="LOOK"
+            icon={<Eye className="w-4 h-4 text-white" />}
+            accentClass="from-[#9D50FF] to-[#EC4899]"
+            onChange={(nx, ny) => {
+              inputStateRef.current.lookYaw = -nx;
+              inputStateRef.current.lookPitch = ny;
+            }}
+          />
 
-          <div className="flex flex-col gap-1.5 mb-1">
+          <div className="flex flex-col gap-1.5 mb-2">
             <div className="px-2.5 py-1 rounded-xl bg-[#140B24]/75 border border-white/15 backdrop-blur-md text-[10px] font-extrabold text-emerald-300 flex items-center gap-1.5 shadow-lg">
               <Footprints className="w-3.5 h-3.5" />
               <span>Walk</span>
@@ -1083,40 +1125,17 @@ export const HomeRoomView: React.FC = () => {
           </div>
         </div>
 
-        {/* Right: Press-and-Hold MOVE D-pad */}
-        <div className="w-20 h-20 rounded-full bg-[#140B24]/70 border border-white/20 backdrop-blur-md shadow-xl relative flex items-center justify-center pointer-events-auto touch-none">
-          <button
-            {...bindHold('moveForward', 1)}
-            className="absolute top-1 left-1/2 -translate-x-1/2 text-white/80 hover:text-white p-1 active:scale-125"
-            aria-label="Move Forward"
-          >
-            <ChevronUp className="w-4 h-4" />
-          </button>
-          <button
-            {...bindHold('moveForward', -1)}
-            className="absolute bottom-1 left-1/2 -translate-x-1/2 text-white/80 hover:text-white p-1 active:scale-125"
-            aria-label="Move Backward"
-          >
-            <ChevronDown className="w-4 h-4" />
-          </button>
-          <button
-            {...bindHold('moveStrafe', -1)}
-            className="absolute left-1 top-1/2 -translate-y-1/2 text-white/80 hover:text-white p-1 active:scale-125"
-            aria-label="Move Left"
-          >
-            <ChevronLeft className="w-4 h-4" />
-          </button>
-          <button
-            {...bindHold('moveStrafe', 1)}
-            className="absolute right-1 top-1/2 -translate-y-1/2 text-white/80 hover:text-white p-1 active:scale-125"
-            aria-label="Move Right"
-          >
-            <ChevronRight className="w-4 h-4" />
-          </button>
-          <div className="flex flex-col items-center pointer-events-none">
-            <span className="w-4 h-4 rounded-full bg-white/25 border border-white/40" />
-            <span className="text-[8px] font-extrabold text-purple-200/80 mt-0.5">MOVE</span>
-          </div>
+        {/* Right: Larger Analog Drag MOVE Joystick */}
+        <div className="pointer-events-auto">
+          <VirtualJoystick
+            label="MOVE"
+            icon={<Footprints className="w-4 h-4 text-white" />}
+            accentClass="from-[#38E1FF] to-[#7C3AED]"
+            onChange={(nx, ny) => {
+              inputStateRef.current.moveStrafe = nx;
+              inputStateRef.current.moveForward = ny;
+            }}
+          />
         </div>
       </div>
 
