@@ -3,10 +3,6 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {
   Loader2,
-  Sun,
-  Sparkles,
-  Flame,
-  RotateCcw,
   Plus,
   LogOut,
   Shirt,
@@ -19,6 +15,9 @@ import {
   X,
   Crosshair,
   RefreshCw,
+  Home,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react';
 import { useGameStore } from '../store/useGameStore';
 
@@ -436,8 +435,9 @@ export const HomeRoomView: React.FC = () => {
 
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [preset, setPreset] = useState<LightPresetId>('cozy');
-  const [showEditor, setShowEditor] = useState(true);
+  const [showEditor, setShowEditor] = useState(false);
+  const [showCustomRoomModal, setShowCustomRoomModal] = useState(false);
+  const [wallTint, setWallTint] = useState<string>('#FFFFFF');
   const [showSlotRings, setShowSlotRings] = useState(true);
   const [activeCategory, setActiveCategory] = useState<SlotCategory>('all_options');
   const [slotsMeta, setSlotsMeta] = useState<SlotMeta[]>([]);
@@ -473,6 +473,7 @@ export const HomeRoomView: React.FC = () => {
     ceilingLight: THREE.PointLight;
     accentLight: THREE.PointLight;
     downlightMaterials: THREE.MeshStandardMaterial[];
+    wallMaterials: THREE.MeshStandardMaterial[];
     slotMarkersGroup: THREE.Group;
     slotMeshes: THREE.Mesh[];
     placedGroup: THREE.Group;
@@ -554,6 +555,7 @@ export const HomeRoomView: React.FC = () => {
     scene.add(accentLight);
 
     const downlightMaterials: THREE.MeshStandardMaterial[] = [];
+    const wallMaterials: THREE.MeshStandardMaterial[] = [];
     const slotMarkersGroup = new THREE.Group();
     scene.add(slotMarkersGroup);
     const placedGroup = new THREE.Group();
@@ -575,6 +577,7 @@ export const HomeRoomView: React.FC = () => {
       ceilingLight,
       accentLight,
       downlightMaterials,
+      wallMaterials,
       slotMarkersGroup,
       slotMeshes,
       placedGroup,
@@ -665,6 +668,14 @@ export const HomeRoomView: React.FC = () => {
           if ((child as THREE.Mesh).isMesh) {
             const mesh = child as THREE.Mesh;
             const nameLower = mesh.name.toLowerCase();
+            if (nameLower.startsWith('wall_') && mesh.material) {
+              const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+              mats.forEach((m) => {
+                if (m instanceof THREE.MeshStandardMaterial && !wallMaterials.includes(m)) {
+                  wallMaterials.push(m);
+                }
+              });
+            }
             const isLightFixture =
               nameLower.includes('downlight') ||
               nameLower.includes('coveled') ||
@@ -826,7 +837,7 @@ export const HomeRoomView: React.FC = () => {
             const inFront = tmpVec.z < 1 && tmpVec.z > -1;
             const x = (tmpVec.x * 0.5 + 0.5) * w;
             const y = (-tmpVec.y * 0.5 + 0.5) * h;
-            const insideBounds = x > 28 && x < w - 28 && y > 130 && y < h - 105;
+            const insideBounds = x > 28 && x < w - 28 && y > 72 && y < h - 105;
             return {
               name: s.name,
               label: s.label,
@@ -872,26 +883,10 @@ export const HomeRoomView: React.FC = () => {
   useEffect(() => {
     const refs = sceneRefs.current;
     if (!refs) return;
-    const cfg = LIGHT_PRESETS[preset];
-
-    refs.scene.background = new THREE.Color(cfg.bgColor);
-    refs.renderer.toneMappingExposure = cfg.exposure;
-    refs.ambient.color.setHex(cfg.ambientColor);
-    refs.ambient.intensity = cfg.ambientIntensity;
-    refs.hemi.color.setHex(cfg.hemiSky);
-    refs.hemi.groundColor.setHex(cfg.hemiGround);
-    refs.hemi.intensity = cfg.hemiIntensity;
-    refs.sun.color.setHex(cfg.sunColor);
-    refs.sun.intensity = cfg.sunIntensity;
-    refs.ceilingLight.color.setHex(cfg.ceilingColor);
-    refs.ceilingLight.intensity = cfg.ceilingIntensity;
-    refs.accentLight.color.setHex(cfg.accentColor);
-    refs.accentLight.intensity = cfg.accentIntensity;
-    refs.downlightMaterials.forEach((m) => {
-      m.emissive.setHex(cfg.emissiveColor);
-      m.emissiveIntensity = cfg.emissiveIntensity;
+    refs.wallMaterials.forEach((m) => {
+      m.color.set(wallTint);
     });
-  }, [preset]);
+  }, [wallTint]);
 
   useEffect(() => {
     const refs = sceneRefs.current;
@@ -997,19 +992,11 @@ export const HomeRoomView: React.FC = () => {
     const nextIdx = (viewIndex + 1) % views.length;
     setViewIndex(nextIdx);
     const v = views[nextIdx];
+    refs.camera.position.copy(v.pos);
     refs.camState.targetPos = v.pos;
     refs.camState.targetYaw = v.yaw;
     refs.camState.targetPitch = v.pitch;
     showToast(`Camera: ${v.name}`);
-  };
-
-  const handleResetView = () => {
-    const refs = sceneRefs.current;
-    if (!refs) return;
-    refs.camState.targetPos = refs.defaultCamPos.clone();
-    refs.camState.targetYaw = refs.defaultYaw;
-    refs.camState.targetPitch = refs.defaultPitch;
-    setViewIndex(0);
   };
 
   const handleSaveDress = () => {
@@ -1066,12 +1053,12 @@ export const HomeRoomView: React.FC = () => {
         </div>
       )}
 
-      {/* Top Action Strip (Below TopNav): Exit Home, Room Editor, Dress, Lighting */}
-      <div className="fixed top-[66px] sm:top-[74px] inset-x-3 sm:inset-x-5 z-20 flex items-center justify-between gap-1.5 pointer-events-none">
-        <div className="flex items-center gap-1.5 pointer-events-auto">
+      {/* Top Action Bar (Clean 4-button row, no TopNav) */}
+      <div className="fixed top-3 sm:top-4 inset-x-3 sm:inset-x-5 z-20 flex items-center justify-between gap-2 pointer-events-auto">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             onClick={() => setScreen('dashboard')}
-            className="px-2.5 py-1.5 rounded-full bg-rose-500/85 hover:bg-rose-500 text-white border border-white/30 text-[11px] font-extrabold flex items-center gap-1 shadow-lg backdrop-blur-md transition-all active:scale-95"
+            className="px-3 py-1.5 rounded-full bg-rose-500/85 hover:bg-rose-500 text-white border border-white/30 text-[11px] font-extrabold flex items-center gap-1.5 shadow-lg backdrop-blur-md transition-all active:scale-95"
           >
             <LogOut className="w-3.5 h-3.5" />
             <span>Exit Home</span>
@@ -1079,57 +1066,38 @@ export const HomeRoomView: React.FC = () => {
 
           <button
             onClick={() => setShowEditor((v) => !v)}
-            className={`px-2.5 py-1.5 rounded-full text-[11px] font-extrabold flex items-center gap-1 border backdrop-blur-md shadow-lg transition-all ${
+            className={`px-3 py-1.5 rounded-full text-[11px] font-extrabold flex items-center gap-1.5 border backdrop-blur-md shadow-lg transition-all ${
               showEditor
                 ? 'bg-gradient-to-r from-[#38E1FF] to-[#9D50FF] text-white border-white/40'
-                : 'bg-[#140724]/75 text-purple-100 border-white/15'
+                : 'bg-[#140724]/80 text-purple-100 border-white/20 hover:bg-[#1E0B38]/90'
             }`}
           >
             <Layers className="w-3.5 h-3.5" />
             <span>Room Editor</span>
+            {showEditor ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
           </button>
 
           <button
             onClick={() => setShowDressModal(true)}
-            className="px-2.5 py-1.5 rounded-full bg-[#140724]/75 hover:bg-[#1E0B38]/90 text-amber-200 border border-amber-300/35 text-[11px] font-extrabold flex items-center gap-1 shadow-lg backdrop-blur-md transition-all active:scale-95"
+            className="px-3 py-1.5 rounded-full bg-[#140724]/80 hover:bg-[#1E0B38]/90 text-amber-200 border border-amber-300/35 text-[11px] font-extrabold flex items-center gap-1.5 shadow-lg backdrop-blur-md transition-all active:scale-95"
           >
             <Shirt className="w-3.5 h-3.5" />
-            <span>Dress</span>
+            <span>Character</span>
           </button>
-        </div>
 
-        <div className="flex items-center gap-1 pointer-events-auto">
-          {([
-            { id: 'cozy', Icon: Flame },
-            { id: 'daylight', Icon: Sun },
-            { id: 'neon', Icon: Sparkles },
-          ] as const).map(({ id, Icon }) => (
-            <button
-              key={id}
-              onClick={() => setPreset(id)}
-              title={id}
-              className={`p-1.5 rounded-full border backdrop-blur-md shadow-lg transition-all ${
-                preset === id
-                  ? 'bg-gradient-to-r from-[#9D50FF] to-[#EC4899] text-white border-white/50'
-                  : 'bg-[#140724]/70 text-purple-100/85 border-white/15'
-              }`}
-            >
-              <Icon className="w-3.5 h-3.5" />
-            </button>
-          ))}
           <button
-            onClick={handleResetView}
-            title="Reset camera"
-            className="p-1.5 rounded-full bg-[#140724]/70 border border-white/15 text-purple-100/85 backdrop-blur-md shadow-lg"
+            onClick={() => setShowCustomRoomModal(true)}
+            className="px-3 py-1.5 rounded-full bg-[#140724]/80 hover:bg-[#1E0B38]/90 text-cyan-200 border border-cyan-300/35 text-[11px] font-extrabold flex items-center gap-1.5 shadow-lg backdrop-blur-md transition-all active:scale-95"
           >
-            <RotateCcw className="w-3.5 h-3.5" />
+            <Home className="w-3.5 h-3.5" />
+            <span>Custom Room</span>
           </button>
         </div>
       </div>
 
-      {/* Top Collapsible ROOM EDITOR Panel (Pan-to-Slot navigation, no Add button inside) */}
+      {/* Top Foldable ROOM EDITOR Panel (Unfolds below button bar with clean spacing) */}
       {showEditor && (
-        <div className="fixed top-[104px] sm:top-[114px] inset-x-3 sm:inset-x-5 z-20 rounded-2xl bg-[#140B24]/82 backdrop-blur-xl border border-white/15 shadow-2xl p-2.5 pointer-events-auto">
+        <div className="fixed top-[60px] sm:top-[68px] inset-x-3 sm:inset-x-5 z-20 rounded-2xl bg-[#140B24]/85 backdrop-blur-xl border border-white/15 shadow-2xl p-3 pointer-events-auto">
           <div className="flex items-center justify-between gap-2 mb-1.5 px-1">
             <span className="text-[11px] font-extrabold tracking-wide text-white uppercase">
               Room Editor ({slotsMeta.length})
@@ -1345,6 +1313,64 @@ export const HomeRoomView: React.FC = () => {
           />
         </div>
       </div>
+
+      {/* Custom Room Modal (Wall Paint & Room Themes) */}
+      {showCustomRoomModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm">
+          <div className="w-full max-w-sm rounded-3xl bg-[#1A0D30] border border-white/20 p-5 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Home className="w-5 h-5 text-cyan-300" />
+                <h3 className="text-sm font-extrabold text-white">Custom Room</h3>
+              </div>
+              <button
+                onClick={() => setShowCustomRoomModal(false)}
+                className="p-1 rounded-full bg-white/10 text-purple-200 hover:text-white"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div>
+              <label className="text-[10px] font-bold uppercase text-purple-200/70">Wall Paint Color</label>
+              <div className="flex flex-wrap items-center gap-2.5 mt-2">
+                {[
+                  { name: 'Warm Plaster', hex: '#FFFFFF' },
+                  { name: 'Soft Sage', hex: '#CBD5C0' },
+                  { name: 'Dusty Lavender', hex: '#D8CCEA' },
+                  { name: 'Terracotta', hex: '#E0B5A4' },
+                  { name: 'Midnight Slate', hex: '#7C859E' },
+                  { name: 'Warm Sand', hex: '#F2E3CE' },
+                ].map((c) => (
+                  <button
+                    key={c.hex}
+                    onClick={() => setWallTint(c.hex)}
+                    title={c.name}
+                    style={{ backgroundColor: c.hex }}
+                    className={`w-8 h-8 rounded-full border-2 transition-transform ${
+                      wallTint === c.hex ? 'border-[#38E1FF] scale-110' : 'border-white/30'
+                    }`}
+                  />
+                ))}
+              </div>
+            </div>
+
+            <div className="p-3 rounded-2xl bg-white/5 border border-white/10">
+              <p className="text-xs font-extrabold text-white">Active Room: Modern Fireplace Lounge</p>
+              <p className="text-[11px] text-purple-200/75 mt-0.5">
+                More unlockable 3D rooms &amp; custom themes coming soon in the Store!
+              </p>
+            </div>
+
+            <button
+              onClick={() => setShowCustomRoomModal(false)}
+              className="w-full py-2.5 rounded-2xl bg-gradient-to-r from-[#38E1FF] via-[#9D50FF] to-[#EC4899] text-white text-xs font-extrabold shadow-lg"
+            >
+              Done
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Character Dress & Wardrobe Modal */}
       {showDressModal && (

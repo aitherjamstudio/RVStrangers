@@ -48,8 +48,8 @@ export const App: React.FC = () => {
         }
       >
         
-        {/* Global Persistent Top Navigation (Shown across in-app pages) */}
-        {currentScreen !== 'welcome' && currentScreen !== 'profile-setup' && <TopNav />}
+        {/* Global Persistent Top Navigation (Hidden on auth screens and full-screen 3D Home) */}
+        {currentScreen !== 'welcome' && currentScreen !== 'profile-setup' && currentScreen !== 'home' && <TopNav />}
 
         {/* Active Screen Display (Routed by state) */}
         <main className={`flex-1 w-full ${currentScreen === 'welcome' ? 'flex flex-col items-center justify-center' : currentScreen === 'profile-setup' ? 'flex flex-col items-center' : ''}`}>
