@@ -181,20 +181,36 @@ interface ProjectedSlot {
 }
 
 interface CharacterDressState {
-  outfit: string;
+  character: string;
   topColor: string;
   bottomColor: string;
-  headwear: string;
-  accessory: string;
+  expression: string;
+  animation: 'Idle' | 'Wave' | 'Typing' | 'Sit';
 }
 
 const DEFAULT_DRESS: CharacterDressState = {
-  outfit: 'Cozy Lounge',
-  topColor: '#9D50FF',
-  bottomColor: '#1E293B',
-  headwear: 'None',
-  accessory: 'Round Glasses',
+  character: 'Alex (Default)',
+  topColor: '#FFFFFF',
+  bottomColor: '#FFFFFF',
+  expression: 'Basis',
+  animation: 'Idle',
 };
+
+const EXPRESSION_OPTIONS = [
+  { id: 'Basis', label: 'Neutral', emoji: '😐' },
+  { id: 'Fcl_ALL_Joy', label: 'Joy', emoji: '😄' },
+  { id: 'Fcl_ALL_Fun', label: 'Fun', emoji: '😊' },
+  { id: 'Fcl_ALL_Surprised', label: 'Surprised', emoji: '😮' },
+  { id: 'Fcl_ALL_Angry', label: 'Angry', emoji: '😠' },
+  { id: 'Fcl_ALL_Sorrow', label: 'Sorrow', emoji: '😢' },
+];
+
+const ANIMATION_OPTIONS: { id: 'Idle' | 'Wave' | 'Typing' | 'Sit'; label: string; emoji: string }[] = [
+  { id: 'Idle', label: 'Idle', emoji: '🧍' },
+  { id: 'Wave', label: 'Wave', emoji: '👋' },
+  { id: 'Typing', label: 'Typing', emoji: '📱' },
+  { id: 'Sit', label: 'Sit', emoji: '🪑' },
+];
 
 interface VirtualJoystickProps {
   label: string;
@@ -477,6 +493,12 @@ export const HomeRoomView: React.FC = () => {
     slotMarkersGroup: THREE.Group;
     slotMeshes: THREE.Mesh[];
     placedGroup: THREE.Group;
+    alexGroup: THREE.Group | null;
+    alexMixer: THREE.AnimationMixer | null;
+    alexActions: Record<string, THREE.AnimationAction>;
+    alexFaceMeshes: THREE.Mesh[];
+    alexTopMats: THREE.MeshStandardMaterial[];
+    alexBottomMats: THREE.MeshStandardMaterial[];
     roomBounds: { center: THREE.Vector3; size: THREE.Vector3; min: THREE.Vector3; max: THREE.Vector3 } | null;
     camState: {
       yaw: number;
@@ -581,6 +603,12 @@ export const HomeRoomView: React.FC = () => {
       slotMarkersGroup,
       slotMeshes,
       placedGroup,
+      alexGroup: null,
+      alexMixer: null,
+      alexActions: {},
+      alexFaceMeshes: [],
+      alexTopMats: [],
+      alexBottomMats: [],
       roomBounds: null,
       camState,
       defaultCamPos,
@@ -706,6 +734,58 @@ export const HomeRoomView: React.FC = () => {
         camera.rotation.set(camState.pitch, camState.yaw, 0, 'YXZ');
 
         setIsLoading(false);
+
+        // Load Medium-Poly Alex Character into the room
+        loader.load(
+          `${baseUrl}3D/characters/alex.glb`,
+          (charGltf) => {
+            if (isDisposed || !sceneRefs.current) return;
+            const alex = charGltf.scene;
+            // Place Alex across the center table facing the camera
+            alex.position.set(center.x, box.min.y + 0.02, center.z - 1.15);
+            alex.rotation.y = 0;
+            scene.add(alex);
+
+            const mixer = new THREE.AnimationMixer(alex);
+            const actions: Record<string, THREE.AnimationAction> = {};
+            charGltf.animations.forEach((clip) => {
+              actions[clip.name] = mixer.clipAction(clip);
+            });
+            if (actions.Idle) {
+              actions.Idle.play();
+            }
+
+            const faceMeshes: THREE.Mesh[] = [];
+            const topMats: THREE.MeshStandardMaterial[] = [];
+            const bottomMats: THREE.MeshStandardMaterial[] = [];
+
+            alex.traverse((node) => {
+              if ((node as THREE.Mesh).isMesh) {
+                const m = node as THREE.Mesh;
+                if (m.morphTargetDictionary && m.morphTargetInfluences) {
+                  faceMeshes.push(m);
+                }
+                const mats = Array.isArray(m.material) ? m.material : [m.material];
+                mats.forEach((mat) => {
+                  if (mat instanceof THREE.MeshStandardMaterial) {
+                    const mn = mat.name.toLowerCase();
+                    if (mn.includes('tops')) topMats.push(mat);
+                    if (mn.includes('bottoms')) bottomMats.push(mat);
+                  }
+                });
+              }
+            });
+
+            sceneRefs.current.alexGroup = alex;
+            sceneRefs.current.alexMixer = mixer;
+            sceneRefs.current.alexActions = actions;
+            sceneRefs.current.alexFaceMeshes = faceMeshes;
+            sceneRefs.current.alexTopMats = topMats;
+            sceneRefs.current.alexBottomMats = bottomMats;
+          },
+          undefined,
+          (e) => console.warn('Could not load alex.glb:', e)
+        );
       },
       undefined,
       (err) => {
@@ -810,6 +890,10 @@ export const HomeRoomView: React.FC = () => {
 
         camera.position.x = Math.max(bounds.min.x + 0.55, Math.min(bounds.max.x - 0.55, camera.position.x));
         camera.position.z = Math.max(bounds.min.z + 0.55, Math.min(bounds.max.z - 0.55, camera.position.z));
+      }
+
+      if (sceneRefs.current?.alexMixer) {
+        sceneRefs.current.alexMixer.update(dt);
       }
 
       renderer.render(scene, camera);
@@ -999,10 +1083,45 @@ export const HomeRoomView: React.FC = () => {
     showToast(`Camera: ${v.name}`);
   };
 
+  useEffect(() => {
+    const refs = sceneRefs.current;
+    if (!refs) return;
+    refs.alexTopMats.forEach((m) => m.color.set(dress.topColor));
+    refs.alexBottomMats.forEach((m) => m.color.set(dress.bottomColor));
+
+    // Apply facial expression morph target
+    refs.alexFaceMeshes.forEach((mesh) => {
+      const dict = mesh.morphTargetDictionary;
+      const infl = mesh.morphTargetInfluences;
+      if (!dict || !infl) return;
+      Object.keys(dict).forEach((k) => {
+        infl[dict[k]] = k === dress.expression ? 1.0 : 0.0;
+      });
+    });
+
+    // Switch character animation clip smoothly
+    const targetAction = refs.alexActions[dress.animation];
+    if (targetAction) {
+      Object.entries(refs.alexActions).forEach(([name, act]) => {
+        if (name !== dress.animation) act.fadeOut(0.25);
+      });
+      targetAction.reset().fadeIn(0.25).play();
+    }
+  }, [dress]);
+
+  const focusCameraOnAlex = () => {
+    const refs = sceneRefs.current;
+    if (!refs || !refs.alexGroup) return;
+    const ap = refs.alexGroup.position;
+    refs.camState.targetPos = new THREE.Vector3(ap.x, ap.y + 1.42, ap.z + 1.45);
+    refs.camState.targetYaw = 0;
+    refs.camState.targetPitch = -0.05;
+  };
+
   const handleSaveDress = () => {
     localStorage.setItem('rvstrangers_character_dress', JSON.stringify(dress));
     setShowDressModal(false);
-    showToast(`Saved ${dress.outfit} character style!`);
+    showToast(`Saved ${dress.character} (${dress.animation})`);
   };
 
   const selectedSlotMeta = slotsMeta.find((s) => s.name === selectedSlot);
@@ -1078,7 +1197,10 @@ export const HomeRoomView: React.FC = () => {
           </button>
 
           <button
-            onClick={() => setShowDressModal(true)}
+            onClick={() => {
+              focusCameraOnAlex();
+              setShowDressModal(true);
+            }}
             className="px-3 py-1.5 rounded-full bg-[#140724]/80 hover:bg-[#1E0B38]/90 text-amber-200 border border-amber-300/35 text-[11px] font-extrabold flex items-center gap-1.5 shadow-lg backdrop-blur-md transition-all active:scale-95"
           >
             <Shirt className="w-3.5 h-3.5" />
@@ -1372,109 +1494,108 @@ export const HomeRoomView: React.FC = () => {
         </div>
       )}
 
-      {/* Character Dress & Wardrobe Modal */}
+      {/* Character Studio & Facial Expression Preview Modal (Positioned cleanly at bottom so Alex stays visible!) */}
       {showDressModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm">
-          <div className="w-full max-w-sm rounded-3xl bg-[#1A0D30] border border-white/20 p-5 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Shirt className="w-5 h-5 text-amber-300" />
-                <h3 className="text-sm font-extrabold text-white">Character Wardrobe</h3>
-              </div>
-              <button
-                onClick={() => setShowDressModal(false)}
-                className="p-1 rounded-full bg-white/10 text-purple-200 hover:text-white"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="p-3 rounded-2xl bg-white/5 border border-white/10 flex items-center gap-3">
-              <div
-                className="w-12 h-12 rounded-2xl border-2 border-white/30 flex items-center justify-center text-xl shadow-inner"
-                style={{ background: `linear-gradient(135deg, ${dress.topColor}, ${dress.bottomColor})` }}
-              >
-                🧍
-              </div>
+        <div className="fixed bottom-4 inset-x-3 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 sm:w-full sm:max-w-md z-50 rounded-3xl bg-[#1A0D30]/92 backdrop-blur-xl border border-white/20 p-4 shadow-2xl space-y-3">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Shirt className="w-4 h-4 text-amber-300" />
               <div>
-                <p className="text-xs font-extrabold text-white">{dress.outfit}</p>
-                <p className="text-[11px] text-purple-200/75">
-                  {dress.headwear !== 'None' ? `${dress.headwear} • ` : ''}{dress.accessory}
-                </p>
+                <h3 className="text-xs font-extrabold text-white">Character: {dress.character}</h3>
+                <p className="text-[10px] text-purple-200/75">Live Clothes, Expressions &amp; Animations</p>
               </div>
             </div>
+            <button
+              onClick={() => setShowDressModal(false)}
+              className="p-1 rounded-full bg-white/10 text-purple-200 hover:text-white"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
 
-            <div>
-              <label className="text-[10px] font-bold uppercase text-purple-200/70">Outfit Style</label>
-              <div className="grid grid-cols-2 gap-1.5 mt-1">
-                {['Cozy Lounge', 'Streetwear', 'Cyber Neon', 'Smart Casual'].map((o) => (
-                  <button
-                    key={o}
-                    onClick={() => setDress((d) => ({ ...d, outfit: o }))}
-                    className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition-all ${
-                      dress.outfit === o
-                        ? 'bg-gradient-to-r from-[#9D50FF] to-[#EC4899] text-white border-white/40'
-                        : 'bg-white/5 text-purple-200 border-white/10'
-                    }`}
-                  >
-                    {o}
-                  </button>
-                ))}
-              </div>
+          {/* Facial Expressions Preview */}
+          <div>
+            <label className="text-[10px] font-bold uppercase text-purple-200/70">Facial Expression</label>
+            <div className="grid grid-cols-3 gap-1.5 mt-1">
+              {EXPRESSION_OPTIONS.map((ex) => (
+                <button
+                  key={ex.id}
+                  onClick={() => setDress((d) => ({ ...d, expression: ex.id }))}
+                  className={`px-2 py-1.5 rounded-xl text-[10px] font-bold border flex items-center justify-center gap-1 transition-all ${
+                    dress.expression === ex.id
+                      ? 'bg-gradient-to-r from-[#38E1FF] to-[#9D50FF] text-white border-white/50'
+                      : 'bg-white/5 text-purple-100 border-white/10 hover:bg-white/10'
+                  }`}
+                >
+                  <span>{ex.emoji}</span>
+                  <span>{ex.label}</span>
+                </button>
+              ))}
             </div>
+          </div>
 
+          {/* Animation Commands Preview */}
+          <div>
+            <label className="text-[10px] font-bold uppercase text-purple-200/70">Action Animation</label>
+            <div className="grid grid-cols-4 gap-1.5 mt-1">
+              {ANIMATION_OPTIONS.map((an) => (
+                <button
+                  key={an.id}
+                  onClick={() => setDress((d) => ({ ...d, animation: an.id }))}
+                  className={`px-2 py-1.5 rounded-xl text-[10px] font-bold border flex items-center justify-center gap-1 transition-all ${
+                    dress.animation === an.id
+                      ? 'bg-gradient-to-r from-[#9D50FF] to-[#EC4899] text-white border-white/50'
+                      : 'bg-white/5 text-purple-100 border-white/10 hover:bg-white/10'
+                  }`}
+                >
+                  <span>{an.emoji}</span>
+                  <span>{an.label}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* T-Shirt & Pant Colors */}
+          <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="text-[10px] font-bold uppercase text-purple-200/70">Top / Jacket Color</label>
-              <div className="flex items-center gap-2 mt-1">
-                {['#9D50FF', '#EC4899', '#38BDF8', '#F59E0B', '#10B981', '#F8FAFC'].map((c) => (
+              <label className="text-[10px] font-bold uppercase text-purple-200/70">Shirt Color</label>
+              <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                {['#FFFFFF', '#9D50FF', '#EC4899', '#38BDF8', '#F59E0B', '#10B981'].map((c) => (
                   <button
                     key={c}
                     onClick={() => setDress((d) => ({ ...d, topColor: c }))}
                     style={{ backgroundColor: c }}
-                    className={`w-7 h-7 rounded-full border-2 transition-transform ${
-                      dress.topColor === c ? 'border-white scale-110' : 'border-white/25'
+                    className={`w-6 h-6 rounded-full border-2 transition-transform ${
+                      dress.topColor === c ? 'border-[#38E1FF] scale-110' : 'border-white/25'
                     }`}
                   />
                 ))}
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-2">
-              <div>
-                <label className="text-[10px] font-bold uppercase text-purple-200/70">Headwear</label>
-                <select
-                  value={dress.headwear}
-                  onChange={(e) => setDress((d) => ({ ...d, headwear: e.target.value }))}
-                  className="mt-1 w-full rounded-xl bg-[#271645] border border-white/15 px-2.5 py-1.5 text-xs text-white font-bold"
-                >
-                  <option>None</option>
-                  <option>Beanie</option>
-                  <option>Baseball Cap</option>
-                  <option>Headphones</option>
-                </select>
-              </div>
-              <div>
-                <label className="text-[10px] font-bold uppercase text-purple-200/70">Accessory</label>
-                <select
-                  value={dress.accessory}
-                  onChange={(e) => setDress((d) => ({ ...d, accessory: e.target.value }))}
-                  className="mt-1 w-full rounded-xl bg-[#271645] border border-white/15 px-2.5 py-1.5 text-xs text-white font-bold"
-                >
-                  <option>Round Glasses</option>
-                  <option>Shades</option>
-                  <option>Gold Chain</option>
-                  <option>None</option>
-                </select>
+            <div>
+              <label className="text-[10px] font-bold uppercase text-purple-200/70">Pant Color</label>
+              <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                {['#FFFFFF', '#334155', '#1E293B', '#4B5320', '#5C4033', '#111827'].map((c) => (
+                  <button
+                    key={c}
+                    onClick={() => setDress((d) => ({ ...d, bottomColor: c }))}
+                    style={{ backgroundColor: c }}
+                    className={`w-6 h-6 rounded-full border-2 transition-transform ${
+                      dress.bottomColor === c ? 'border-[#38E1FF] scale-110' : 'border-white/25'
+                    }`}
+                  />
+                ))}
               </div>
             </div>
-
-            <button
-              onClick={handleSaveDress}
-              className="w-full py-2.5 rounded-2xl bg-gradient-to-r from-[#38E1FF] via-[#9D50FF] to-[#EC4899] text-white text-xs font-extrabold shadow-lg"
-            >
-              Save Character Look
-            </button>
           </div>
+
+          <button
+            onClick={handleSaveDress}
+            className="w-full py-2 rounded-2xl bg-gradient-to-r from-[#38E1FF] via-[#9D50FF] to-[#EC4899] text-white text-xs font-extrabold shadow-lg"
+          >
+            Save Character Look
+          </button>
         </div>
       )}
 
