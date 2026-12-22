@@ -185,7 +185,6 @@ interface CharacterDressState {
   topColor: string;
   bottomColor: string;
   expression: string;
-  animation: 'Idle' | 'Wave' | 'Typing' | 'Sit';
 }
 
 const DEFAULT_DRESS: CharacterDressState = {
@@ -193,7 +192,6 @@ const DEFAULT_DRESS: CharacterDressState = {
   topColor: '#FFFFFF',
   bottomColor: '#FFFFFF',
   expression: 'Basis',
-  animation: 'Idle',
 };
 
 const EXPRESSION_OPTIONS = [
@@ -203,13 +201,6 @@ const EXPRESSION_OPTIONS = [
   { id: 'Fcl_ALL_Surprised', label: 'Surprised', emoji: '😮' },
   { id: 'Fcl_ALL_Angry', label: 'Angry', emoji: '😠' },
   { id: 'Fcl_ALL_Sorrow', label: 'Sorrow', emoji: '😢' },
-];
-
-const ANIMATION_OPTIONS: { id: 'Idle' | 'Wave' | 'Typing' | 'Sit'; label: string; emoji: string }[] = [
-  { id: 'Idle', label: 'Idle', emoji: '🧍' },
-  { id: 'Wave', label: 'Wave', emoji: '👋' },
-  { id: 'Typing', label: 'Typing', emoji: '📱' },
-  { id: 'Sit', label: 'Sit', emoji: '🪑' },
 ];
 
 interface VirtualJoystickProps {
@@ -737,7 +728,7 @@ export const HomeRoomView: React.FC = () => {
 
         // Load Medium-Poly Alex Character into the room
         loader.load(
-          `${baseUrl}3D/characters/alex.glb?v=4`,
+          `${baseUrl}3D/characters/alex.glb?v=5`,
           (charGltf) => {
             if (isDisposed || !sceneRefs.current) return;
             const alex = charGltf.scene;
@@ -751,8 +742,8 @@ export const HomeRoomView: React.FC = () => {
             charGltf.animations.forEach((clip) => {
               actions[clip.name] = mixer.clipAction(clip);
             });
-            if (actions.Idle) {
-              actions.Idle.play();
+            if (charGltf.animations.length > 0) {
+              mixer.clipAction(charGltf.animations[0]).play();
             }
 
             const faceMeshes: THREE.Mesh[] = [];
@@ -1098,15 +1089,6 @@ export const HomeRoomView: React.FC = () => {
         infl[dict[k]] = k === dress.expression ? 1.0 : 0.0;
       });
     });
-
-    // Switch character animation clip smoothly
-    const targetAction = refs.alexActions[dress.animation];
-    if (targetAction) {
-      Object.entries(refs.alexActions).forEach(([name, act]) => {
-        if (name !== dress.animation) act.fadeOut(0.25);
-      });
-      targetAction.reset().fadeIn(0.25).play();
-    }
   }, [dress]);
 
   const focusCameraOnAlex = () => {
@@ -1121,7 +1103,7 @@ export const HomeRoomView: React.FC = () => {
   const handleSaveDress = () => {
     localStorage.setItem('rvstrangers_character_dress', JSON.stringify(dress));
     setShowDressModal(false);
-    showToast(`Saved ${dress.character} (${dress.animation})`);
+    showToast(`Saved ${dress.character} look`);
   };
 
   const selectedSlotMeta = slotsMeta.find((s) => s.name === selectedSlot);
@@ -1529,27 +1511,6 @@ export const HomeRoomView: React.FC = () => {
                 >
                   <span>{ex.emoji}</span>
                   <span>{ex.label}</span>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Animation Commands Preview */}
-          <div>
-            <label className="text-[10px] font-bold uppercase text-purple-200/70">Action Animation</label>
-            <div className="grid grid-cols-4 gap-1.5 mt-1">
-              {ANIMATION_OPTIONS.map((an) => (
-                <button
-                  key={an.id}
-                  onClick={() => setDress((d) => ({ ...d, animation: an.id }))}
-                  className={`px-2 py-1.5 rounded-xl text-[10px] font-bold border flex items-center justify-center gap-1 transition-all ${
-                    dress.animation === an.id
-                      ? 'bg-gradient-to-r from-[#9D50FF] to-[#EC4899] text-white border-white/50'
-                      : 'bg-white/5 text-purple-100 border-white/10 hover:bg-white/10'
-                  }`}
-                >
-                  <span>{an.emoji}</span>
-                  <span>{an.label}</span>
                 </button>
               ))}
             </div>
