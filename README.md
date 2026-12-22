@@ -118,4 +118,13 @@ RVStrangers/
 
 ## 📄 License
 
-MIT License. Designed & developed with ❤️ by the RVStrangers team.
+Copyright (c) 2026 AitherJam Studio. All Rights Reserved.
+
+This software, including all source code, 3D models, textures, audio, artwork,
+and associated documentation files (collectively, "RVStrangers"), is the
+proprietary and confidential intellectual property of AitherJam Studio.
+
+No part of this repository may be copied, modified, merged, published,
+distributed, sublicensed, sold, or used in any manner without the express
+prior written permission of AitherJam Studio.
+Designed & developed with ❤️ by the AitherJam Studio team.
