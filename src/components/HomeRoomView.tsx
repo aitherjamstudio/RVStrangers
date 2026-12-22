@@ -21,7 +21,16 @@ import {
 import { useGameStore } from '../store/useGameStore';
 
 type LightPresetId = 'cozy' | 'daylight' | 'neon';
-type SlotCategory = 'all' | 'seating' | 'tables' | 'decor' | 'lighting' | 'walls';
+type SlotCategory = 'all' | 'multi' | 'seating' | 'tables' | 'decor' | 'lighting' | 'walls';
+type MultiItemType = 'books' | 'lamp' | 'vase' | 'plant' | 'mug';
+
+const MULTI_ITEMS: { id: MultiItemType; label: string; emoji: string }[] = [
+  { id: 'lamp', label: 'Table Lamp', emoji: '💡' },
+  { id: 'books', label: 'Books Stack', emoji: '📚' },
+  { id: 'vase', label: 'Ceramic Vase', emoji: '🏺' },
+  { id: 'plant', label: 'Mini Plant', emoji: '🪴' },
+  { id: 'mug', label: 'Coffee Mug', emoji: '☕' },
+];
 
 interface LightPreset {
   id: LightPresetId;
@@ -230,9 +239,12 @@ function classifySlot(slotName: string): {
   defaultItemName: string;
 } {
   const n = slotName.toLowerCase();
+  if (n.includes('multi_table')) return { label: 'Table Top', category: 'multi', emoji: '💡', defaultItemName: 'Table Multi-Slot' };
+  if (n.includes('multi_cupboard')) return { label: `Cupboard ${slotName.slice(-2)}`, category: 'multi', emoji: '📚', defaultItemName: 'Cupboard Multi-Slot' };
+  if (n.includes('multi_shelf')) return { label: `Shelf ${slotName.slice(-2)}`, category: 'multi', emoji: '🏺', defaultItemName: 'Shelf Multi-Slot' };
   if (n.includes('sofa')) return { label: 'Sofa', category: 'seating', emoji: '🛋️', defaultItemName: 'Modern Linen Sofa' };
   if (n.includes('chair')) return { label: `Chair ${slotName.slice(-2)}`, category: 'seating', emoji: '🪑', defaultItemName: 'Accent Lounge Chair' };
-  if (n.includes('desk')) return { label: 'Card Table', category: 'tables', emoji: '🪵', defaultItemName: 'Card Play Table' };
+  if (n.includes('desk')) return { label: 'Card Table (2P)', category: 'tables', emoji: '🪵', defaultItemName: '2P / 4P / 8P Table' };
   if (n.includes('side_table')) return { label: `Side Table ${slotName.slice(-2)}`, category: 'tables', emoji: '☕', defaultItemName: 'Oak Side Table' };
   if (n.includes('cupboard')) return { label: 'Cupboard', category: 'tables', emoji: '🗄️', defaultItemName: 'Oak Storage Console' };
   if (n.includes('plant')) return { label: `Plant ${slotName.slice(-2)}`, category: 'decor', emoji: '🪴', defaultItemName: 'Fiddle Leaf Fig' };
@@ -242,13 +254,62 @@ function classifySlot(slotName: string): {
   return { label: slotName.replace(/^SLOT_/, ''), category: 'decor', emoji: '📦', defaultItemName: 'Room Decor' };
 }
 
-function createPlaceholderMesh(slotName: string): THREE.Group {
+function createPlaceholderMesh(slotName: string, multiItem?: MultiItemType): THREE.Group {
   const group = new THREE.Group();
   const n = slotName.toLowerCase();
   const woodMat = new THREE.MeshStandardMaterial({ color: 0xb6895b, roughness: 0.45 });
   const fabricMat = new THREE.MeshStandardMaterial({ color: 0xe6dfd5, roughness: 0.85 });
   const darkMat = new THREE.MeshStandardMaterial({ color: 0x26262b, roughness: 0.4, metalness: 0.5 });
   const leafMat = new THREE.MeshStandardMaterial({ color: 0x4b7f47, roughness: 0.7 });
+  const brassMat = new THREE.MeshStandardMaterial({ color: 0xc79f56, roughness: 0.3, metalness: 0.8 });
+
+  if (n.includes('multi_')) {
+    const kind = multiItem || 'lamp';
+    if (kind === 'lamp') {
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 0.03, 14), brassMat);
+      base.position.y = 0.015;
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.22, 10), brassMat);
+      stem.position.y = 0.13;
+      const shadeMat = new THREE.MeshStandardMaterial({
+        color: 0xfff0d6,
+        emissive: 0xffd296,
+        emissiveIntensity: 1.5,
+        roughness: 0.5,
+      });
+      const shade = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.13, 0.14, 16), shadeMat);
+      shade.position.y = 0.27;
+      group.add(base, stem, shade);
+    } else if (kind === 'books') {
+      const b1 = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.04, 0.17), new THREE.MeshStandardMaterial({ color: 0x6d4c41, roughness: 0.7 }));
+      b1.position.y = 0.02;
+      const b2 = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.035, 0.15), new THREE.MeshStandardMaterial({ color: 0x3e5c76, roughness: 0.7 }));
+      b2.position.set(0.01, 0.058, 0);
+      b2.rotation.y = 0.18;
+      const b3 = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.03, 0.14), fabricMat);
+      b3.position.set(-0.01, 0.09, 0.01);
+      b3.rotation.y = -0.14;
+      group.add(b1, b2, b3);
+    } else if (kind === 'vase') {
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.085, 0.22, 14), fabricMat);
+      body.position.y = 0.11;
+      const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.05, 0.07, 14), fabricMat);
+      neck.position.y = 0.24;
+      group.add(body, neck);
+    } else if (kind === 'plant') {
+      const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.06, 0.13, 12), fabricMat);
+      pot.position.y = 0.065;
+      const crown = new THREE.Mesh(new THREE.DodecahedronGeometry(0.11, 0), leafMat);
+      crown.position.y = 0.19;
+      group.add(pot, crown);
+    } else if (kind === 'mug') {
+      const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.04, 0.10, 12), fabricMat);
+      cup.position.y = 0.05;
+      const coffee = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.005, 12), darkMat);
+      coffee.position.y = 0.098;
+      group.add(cup, coffee);
+    }
+    return group;
+  }
 
   if (n.includes('sofa')) {
     const base = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.38, 0.82), fabricMat);
@@ -325,6 +386,7 @@ export const HomeRoomView: React.FC = () => {
   const [slotsMeta, setSlotsMeta] = useState<SlotMeta[]>([]);
   const [selectedSlot, setSelectedSlot] = useState<string | null>(null);
   const [placedSlots, setPlacedSlots] = useState<Record<string, boolean>>({});
+  const [multiItemBySlot, setMultiItemBySlot] = useState<Record<string, MultiItemType>>({});
   const [projectedSlots, setProjectedSlots] = useState<ProjectedSlot[]>([]);
   const [viewIndex, setViewIndex] = useState(0);
 
@@ -804,15 +866,22 @@ export const HomeRoomView: React.FC = () => {
     }
     slotsMeta.forEach((slot) => {
       if (placedSlots[slot.name]) {
-        const mesh = createPlaceholderMesh(slot.name);
+        const mesh = createPlaceholderMesh(slot.name, multiItemBySlot[slot.name]);
         mesh.position.copy(slot.worldPos);
         mesh.quaternion.copy(slot.worldQuat);
         refs.placedGroup.add(mesh);
       }
     });
-  }, [placedSlots, slotsMeta]);
+  }, [placedSlots, multiItemBySlot, slotsMeta]);
 
-  const handleTogglePlaceSlot = (slotName: string) => {
+  const handleTogglePlaceSlot = (slotName: string, multiKind?: MultiItemType) => {
+    if (multiKind) {
+      setMultiItemBySlot((prev) => ({ ...prev, [slotName]: multiKind }));
+      setPlacedSlots((prev) => ({ ...prev, [slotName]: true }));
+      const itemLabel = MULTI_ITEMS.find((i) => i.id === multiKind)?.label || multiKind;
+      showToast(`Placed ${itemLabel}`);
+      return;
+    }
     setPlacedSlots((prev) => {
       const next = !prev[slotName];
       const info = classifySlot(slotName);
@@ -1001,6 +1070,7 @@ export const HomeRoomView: React.FC = () => {
           <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1.5">
             {([
               { id: 'all', label: 'All Slots' },
+              { id: 'multi', label: 'Multi-Slot' },
               { id: 'seating', label: 'Seating' },
               { id: 'tables', label: 'Tables' },
               { id: 'decor', label: 'Decor' },
@@ -1062,38 +1132,78 @@ export const HomeRoomView: React.FC = () => {
         </div>
       )}
 
-      {/* Selected Slot Quick Bar */}
+      {/* Selected Slot Quick Bar (with Multi-Slot item picker for table/cupboard/shelf) */}
       {selectedSlotMeta && (
-        <div className="fixed bottom-[106px] left-1/2 -translate-x-1/2 z-20 px-3.5 py-2 rounded-2xl bg-[#140B24]/90 border border-white/20 backdrop-blur-xl shadow-2xl flex items-center gap-3 pointer-events-auto">
-          <span className="text-base">{selectedSlotMeta.emoji}</span>
-          <div>
-            <p className="text-[11px] font-extrabold text-white">{selectedSlotMeta.label}</p>
-            <p className="text-[10px] text-purple-200/75">{selectedSlotMeta.defaultItemName}</p>
+        <div className="fixed bottom-[132px] left-1/2 -translate-x-1/2 z-20 max-w-[92vw] px-3.5 py-2 rounded-2xl bg-[#140B24]/92 border border-white/20 backdrop-blur-xl shadow-2xl flex flex-col gap-2 pointer-events-auto">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <span className="text-base">{selectedSlotMeta.emoji}</span>
+              <div>
+                <p className="text-[11px] font-extrabold text-white">{selectedSlotMeta.label}</p>
+                <p className="text-[10px] text-purple-200/75">{selectedSlotMeta.defaultItemName}</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-1.5">
+              {selectedSlotMeta.category !== 'multi' && (
+                <button
+                  onClick={() => handleTogglePlaceSlot(selectedSlotMeta.name)}
+                  className={`px-3 py-1 rounded-full text-[11px] font-extrabold flex items-center gap-1 ${
+                    placedSlots[selectedSlotMeta.name]
+                      ? 'bg-rose-500/80 text-white'
+                      : 'bg-gradient-to-r from-[#38E1FF] to-[#9D50FF] text-white'
+                  }`}
+                >
+                  {placedSlots[selectedSlotMeta.name] ? (
+                    <>
+                      <Trash2 className="w-3 h-3" /> Remove
+                    </>
+                  ) : (
+                    <>
+                      <Plus className="w-3 h-3" /> Place
+                    </>
+                  )}
+                </button>
+              )}
+              {selectedSlotMeta.category === 'multi' && placedSlots[selectedSlotMeta.name] && (
+                <button
+                  onClick={() => handleTogglePlaceSlot(selectedSlotMeta.name)}
+                  className="px-2.5 py-1 rounded-full bg-rose-500/80 text-white text-[10px] font-extrabold flex items-center gap-1"
+                >
+                  <Trash2 className="w-3 h-3" /> Clear
+                </button>
+              )}
+              <button
+                onClick={() => setSelectedSlot(null)}
+                className="text-purple-200/70 hover:text-white p-0.5"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
           </div>
-          <button
-            onClick={() => handleTogglePlaceSlot(selectedSlotMeta.name)}
-            className={`px-3 py-1 rounded-full text-[11px] font-extrabold flex items-center gap-1 ${
-              placedSlots[selectedSlotMeta.name]
-                ? 'bg-rose-500/80 text-white'
-                : 'bg-gradient-to-r from-[#38E1FF] to-[#9D50FF] text-white'
-            }`}
-          >
-            {placedSlots[selectedSlotMeta.name] ? (
-              <>
-                <Trash2 className="w-3 h-3" /> Remove
-              </>
-            ) : (
-              <>
-                <Plus className="w-3 h-3" /> Place
-              </>
-            )}
-          </button>
-          <button
-            onClick={() => setSelectedSlot(null)}
-            className="text-purple-200/70 hover:text-white p-0.5"
-          >
-            <X className="w-3.5 h-3.5" />
-          </button>
+
+          {selectedSlotMeta.category === 'multi' && (
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+              {MULTI_ITEMS.map((item) => {
+                const active =
+                  placedSlots[selectedSlotMeta.name] &&
+                  (multiItemBySlot[selectedSlotMeta.name] || 'lamp') === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    onClick={() => handleTogglePlaceSlot(selectedSlotMeta.name, item.id)}
+                    className={`px-2.5 py-1 rounded-xl text-[10px] font-bold flex items-center gap-1 whitespace-nowrap border transition-all ${
+                      active
+                        ? 'bg-gradient-to-r from-[#38E1FF] to-[#9D50FF] text-white border-white/50'
+                        : 'bg-white/10 text-purple-100 border-white/15 hover:bg-white/15'
+                    }`}
+                  >
+                    <span>{item.emoji}</span>
+                    <span>{item.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
       )}
 
