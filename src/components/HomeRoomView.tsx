@@ -737,7 +737,7 @@ export const HomeRoomView: React.FC = () => {
 
         // Load Medium-Poly Alex Character into the room
         loader.load(
-          `${baseUrl}3D/characters/alex.glb?v=3`,
+          `${baseUrl}3D/characters/alex.glb?v=4`,
           (charGltf) => {
             if (isDisposed || !sceneRefs.current) return;
             const alex = charGltf.scene;
