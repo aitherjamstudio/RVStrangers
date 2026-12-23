@@ -180,7 +180,17 @@ interface ProjectedSlot {
   visible: boolean;
 }
 
+type CharacterId = 'alex' | 'charles' | 'lena' | 'sofia';
+
+const CHARACTER_OPTIONS: { id: CharacterId; label: string }[] = [
+  { id: 'alex', label: 'Alex' },
+  { id: 'charles', label: 'Charles' },
+  { id: 'lena', label: 'Lena' },
+  { id: 'sofia', label: 'Sofia' },
+];
+
 interface CharacterDressState {
+  characterId: CharacterId;
   character: string;
   topColor: string;
   bottomColor: string;
@@ -189,6 +199,7 @@ interface CharacterDressState {
 }
 
 const DEFAULT_DRESS: CharacterDressState = {
+  characterId: 'alex',
   character: 'Alex (Default)',
   topColor: '#FFFFFF',
   bottomColor: '#FFFFFF',
@@ -1125,6 +1136,95 @@ export const HomeRoomView: React.FC = () => {
     refs.camState.targetPitch = -0.05;
   };
 
+  const loadCharacterIntoRoom = (charId: CharacterId, playIdleIfActive = false) => {
+    const refs = sceneRefs.current;
+    if (!refs || !refs.roomBounds) return;
+    const { center, min } = refs.roomBounds;
+
+    if (refs.alexGroup) {
+      refs.scene.remove(refs.alexGroup);
+      refs.alexMixer?.stopAllAction();
+      refs.alexGroup = null;
+      refs.alexMixer = null;
+      refs.alexActions = {};
+      refs.alexFaceMeshes = [];
+      refs.alexTopMats = [];
+      refs.alexBottomMats = [];
+    }
+
+    const loader = new GLTFLoader();
+    loader.load(
+      `${baseUrl}3D/characters/${charId}.glb?v=5`,
+      (charGltf) => {
+        if (!sceneRefs.current) return;
+        const charModel = charGltf.scene;
+        charModel.position.set(center.x, min.y, center.z - 1.15);
+        charModel.rotation.y = 0;
+        sceneRefs.current.scene.add(charModel);
+
+        const mixer = new THREE.AnimationMixer(charModel);
+        const faceMeshes: THREE.Mesh[] = [];
+        const topMats: THREE.MeshStandardMaterial[] = [];
+        const bottomMats: THREE.MeshStandardMaterial[] = [];
+
+        charModel.traverse((node) => {
+          if ((node as THREE.Mesh).isMesh) {
+            const m = node as THREE.Mesh;
+            m.frustumCulled = false;
+            if (m.morphTargetDictionary && m.morphTargetInfluences) {
+              faceMeshes.push(m);
+            }
+            const mats = Array.isArray(m.material) ? m.material : [m.material];
+            mats.forEach((mat) => {
+              if (mat instanceof THREE.MeshStandardMaterial) {
+                const mn = mat.name.toLowerCase();
+                if (mn.includes('tops')) topMats.push(mat);
+                if (mn.includes('bottoms')) bottomMats.push(mat);
+                if (mat.transparent) {
+                  mat.depthWrite = false;
+                  mat.alphaTest = 0.05;
+                }
+              }
+            });
+          }
+        });
+
+        sceneRefs.current.alexGroup = charModel;
+        sceneRefs.current.alexMixer = mixer;
+        sceneRefs.current.alexFaceMeshes = faceMeshes;
+        sceneRefs.current.alexTopMats = topMats;
+        sceneRefs.current.alexBottomMats = bottomMats;
+
+        // Re-apply current dress colors & expression
+        topMats.forEach((m) => m.color.set(dress.topColor));
+        bottomMats.forEach((m) => m.color.set(dress.bottomColor));
+        faceMeshes.forEach((mesh) => {
+          const dict = mesh.morphTargetDictionary;
+          const infl = mesh.morphTargetInfluences;
+          if (!dict || !infl) return;
+          Object.keys(dict).forEach((k) => {
+            infl[dict[k]] = k === dress.expression ? 1.0 : 0.0;
+          });
+        });
+
+        if (playIdleIfActive) {
+          loader.load(`${baseUrl}3D/animations/breathing_idle.glb?v=4`, (animGltf) => {
+            if (!sceneRefs.current?.alexMixer || animGltf.animations.length === 0) return;
+            const clip =
+              animGltf.animations.find((a) => a.name.toLowerCase().includes('retarget')) ||
+              animGltf.animations[0];
+            const action = sceneRefs.current.alexMixer.clipAction(clip);
+            action.setLoop(THREE.LoopRepeat, Infinity);
+            sceneRefs.current.alexActions['BreathingIdle'] = action;
+            action.reset().play();
+          });
+        }
+      },
+      undefined,
+      (e) => console.warn(`Could not load ${charId}.glb:`, e)
+    );
+  };
+
   const handleToggleIdleAnim = () => {
     const refs = sceneRefs.current;
     if (!refs || !refs.alexMixer) return;
@@ -1564,6 +1664,29 @@ export const HomeRoomView: React.FC = () => {
             >
               <X className="w-4 h-4" />
             </button>
+          </div>
+
+          {/* Character Selector (4 Base Characters) */}
+          <div>
+            <label className="text-[10px] font-bold uppercase text-purple-200/70">Character Model</label>
+            <div className="grid grid-cols-4 gap-1.5 mt-1">
+              {CHARACTER_OPTIONS.map((ch) => (
+                <button
+                  key={ch.id}
+                  onClick={() => {
+                    setDress((d) => ({ ...d, characterId: ch.id, character: ch.label }));
+                    loadCharacterIntoRoom(ch.id, isIdlePlaying);
+                  }}
+                  className={`px-2 py-1.5 rounded-xl text-[10px] font-extrabold border transition-all ${
+                    dress.characterId === ch.id
+                      ? 'bg-gradient-to-r from-[#38E1FF] to-[#9D50FF] text-white border-white/50'
+                      : 'bg-white/5 text-purple-100 border-white/10 hover:bg-white/10'
+                  }`}
+                >
+                  {ch.label}
+                </button>
+              ))}
+            </div>
           </div>
 
           {/* Facial Expressions Preview */}
