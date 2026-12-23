@@ -750,7 +750,7 @@ export const HomeRoomView: React.FC = () => {
 
         // Load Medium-Poly Alex Character into the room
         loader.load(
-          `${baseUrl}3D/characters/alex.glb?v=5`,
+          `${baseUrl}3D/characters/alex.glb?v=6`,
           (charGltf) => {
             if (isDisposed || !sceneRefs.current) return;
             const alex = charGltf.scene;
@@ -1154,7 +1154,7 @@ export const HomeRoomView: React.FC = () => {
 
     const loader = new GLTFLoader();
     loader.load(
-      `${baseUrl}3D/characters/${charId}.glb?v=5`,
+      `${baseUrl}3D/characters/${charId}.glb?v=6`,
       (charGltf) => {
         if (!sceneRefs.current) return;
         const charModel = charGltf.scene;
