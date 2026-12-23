@@ -512,7 +512,7 @@ export const HomeRoomView: React.FC = () => {
     alexFaceMeshes: THREE.Mesh[];
     alexTopMats: THREE.MeshStandardMaterial[];
     alexBottomMats: THREE.MeshStandardMaterial[];
-    roomBounds: { center: THREE.Vector3; size: THREE.Vector3; min: THREE.Vector3; max: THREE.Vector3 } | null;
+    roomBounds: { center: THREE.Vector3; size: THREE.Vector3; min: THREE.Vector3; max: THREE.Vector3; matTopY: number } | null;
     camState: {
       yaw: number;
       pitch: number;
@@ -652,12 +652,18 @@ export const HomeRoomView: React.FC = () => {
         const size = box.getSize(new THREE.Vector3());
         const maxSpan = Math.max(size.x, size.z, 1);
 
+        const centerMatObj = room.getObjectByName('Center_Mat') || room.getObjectByName('Floor');
+        const matTopY = centerMatObj
+          ? new THREE.Box3().setFromObject(centerMatObj).max.y
+          : box.min.y + 0.174;
+
         if (sceneRefs.current) {
           sceneRefs.current.roomBounds = {
             center: center.clone(),
             size: size.clone(),
             min: box.min.clone(),
             max: box.max.clone(),
+            matTopY,
           };
         }
 
@@ -750,12 +756,12 @@ export const HomeRoomView: React.FC = () => {
 
         // Load Medium-Poly Alex Character into the room
         loader.load(
-          `${baseUrl}3D/characters/alex.glb?v=7`,
+          `${baseUrl}3D/characters/alex.glb?v=8`,
           (charGltf) => {
             if (isDisposed || !sceneRefs.current) return;
             const alex = charGltf.scene;
-            // Place Alex firmly on the floor across the center table facing the camera
-            alex.position.set(center.x, box.min.y, center.z - 1.15);
+            // Place Alex firmly on top of the center mat across the table facing the camera
+            alex.position.set(center.x, matTopY, center.z - 1.15);
             alex.rotation.y = 0;
             scene.add(alex);
 
@@ -1139,7 +1145,7 @@ export const HomeRoomView: React.FC = () => {
   const loadCharacterIntoRoom = (charId: CharacterId, playIdleIfActive = false) => {
     const refs = sceneRefs.current;
     if (!refs || !refs.roomBounds) return;
-    const { center, min } = refs.roomBounds;
+    const { center, matTopY } = refs.roomBounds;
 
     if (refs.alexGroup) {
       refs.scene.remove(refs.alexGroup);
@@ -1154,11 +1160,11 @@ export const HomeRoomView: React.FC = () => {
 
     const loader = new GLTFLoader();
     loader.load(
-      `${baseUrl}3D/characters/${charId}.glb?v=7`,
+      `${baseUrl}3D/characters/${charId}.glb?v=8`,
       (charGltf) => {
         if (!sceneRefs.current) return;
         const charModel = charGltf.scene;
-        charModel.position.set(center.x, min.y, center.z - 1.15);
+        charModel.position.set(center.x, matTopY, center.z - 1.15);
         charModel.rotation.y = 0;
         sceneRefs.current.scene.add(charModel);
 
