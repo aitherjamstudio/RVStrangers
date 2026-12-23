@@ -1148,7 +1148,7 @@ export const HomeRoomView: React.FC = () => {
     setIsIdleLoading(true);
     const loader = new GLTFLoader();
     loader.load(
-      `${baseUrl}3D/animations/breathing_idle.glb?v=3`,
+      `${baseUrl}3D/animations/breathing_idle.glb?v=4`,
       (animGltf) => {
         setIsIdleLoading(false);
         if (!sceneRefs.current?.alexMixer || animGltf.animations.length === 0) return;
