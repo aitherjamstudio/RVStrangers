@@ -750,7 +750,7 @@ export const HomeRoomView: React.FC = () => {
 
         // Load Medium-Poly Alex Character into the room
         loader.load(
-          `${baseUrl}3D/characters/alex.glb?v=6`,
+          `${baseUrl}3D/characters/alex.glb?v=7`,
           (charGltf) => {
             if (isDisposed || !sceneRefs.current) return;
             const alex = charGltf.scene;
@@ -1154,7 +1154,7 @@ export const HomeRoomView: React.FC = () => {
 
     const loader = new GLTFLoader();
     loader.load(
-      `${baseUrl}3D/characters/${charId}.glb?v=6`,
+      `${baseUrl}3D/characters/${charId}.glb?v=7`,
       (charGltf) => {
         if (!sceneRefs.current) return;
         const charModel = charGltf.scene;
@@ -1210,9 +1210,13 @@ export const HomeRoomView: React.FC = () => {
         if (playIdleIfActive) {
           loader.load(`${baseUrl}3D/animations/breathing_idle.glb?v=4`, (animGltf) => {
             if (!sceneRefs.current?.alexMixer || animGltf.animations.length === 0) return;
-            const clip =
+            const rawClip =
               animGltf.animations.find((a) => a.name.toLowerCase().includes('retarget')) ||
               animGltf.animations[0];
+            const clip = rawClip.clone();
+            clip.tracks = clip.tracks.filter(
+              (t) => t.name.endsWith('.quaternion') || t.name === 'J_Bip_C_Hips.position'
+            );
             const action = sceneRefs.current.alexMixer.clipAction(clip);
             action.setLoop(THREE.LoopRepeat, Infinity);
             sceneRefs.current.alexActions['BreathingIdle'] = action;
@@ -1252,9 +1256,13 @@ export const HomeRoomView: React.FC = () => {
       (animGltf) => {
         setIsIdleLoading(false);
         if (!sceneRefs.current?.alexMixer || animGltf.animations.length === 0) return;
-        const clip =
+        const rawClip =
           animGltf.animations.find((a) => a.name.toLowerCase().includes('retarget')) ||
           animGltf.animations[0];
+        const clip = rawClip.clone();
+        clip.tracks = clip.tracks.filter(
+          (t) => t.name.endsWith('.quaternion') || t.name === 'J_Bip_C_Hips.position'
+        );
         const action = sceneRefs.current.alexMixer.clipAction(clip);
         action.setLoop(THREE.LoopRepeat, Infinity);
         sceneRefs.current.alexActions['BreathingIdle'] = action;
