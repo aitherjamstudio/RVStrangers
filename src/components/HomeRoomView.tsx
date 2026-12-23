@@ -739,7 +739,7 @@ export const HomeRoomView: React.FC = () => {
 
         // Load Medium-Poly Alex Character into the room
         loader.load(
-          `${baseUrl}3D/characters/alex.glb?v=4`,
+          `${baseUrl}3D/characters/alex.glb?v=5`,
           (charGltf) => {
             if (isDisposed || !sceneRefs.current) return;
             const alex = charGltf.scene;
@@ -1143,7 +1143,7 @@ export const HomeRoomView: React.FC = () => {
     setIsIdleLoading(true);
     const loader = new GLTFLoader();
     loader.load(
-      `${baseUrl}3D/animations/breathing_idle.glb`,
+      `${baseUrl}3D/animations/breathing_idle.glb?v=2`,
       (animGltf) => {
         setIsIdleLoading(false);
         if (!sceneRefs.current?.alexMixer || animGltf.animations.length === 0) return;
