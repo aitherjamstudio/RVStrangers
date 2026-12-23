@@ -743,8 +743,8 @@ export const HomeRoomView: React.FC = () => {
           (charGltf) => {
             if (isDisposed || !sceneRefs.current) return;
             const alex = charGltf.scene;
-            // Place Alex across the center table facing the camera
-            alex.position.set(center.x, box.min.y + 0.02, center.z - 1.15);
+            // Place Alex firmly on the floor across the center table facing the camera
+            alex.position.set(center.x, box.min.y, center.z - 1.15);
             alex.rotation.y = 0;
             scene.add(alex);
 
@@ -764,6 +764,7 @@ export const HomeRoomView: React.FC = () => {
             alex.traverse((node) => {
               if ((node as THREE.Mesh).isMesh) {
                 const m = node as THREE.Mesh;
+                m.frustumCulled = false;
                 if (m.morphTargetDictionary && m.morphTargetInfluences) {
                   faceMeshes.push(m);
                 }
@@ -773,6 +774,10 @@ export const HomeRoomView: React.FC = () => {
                     const mn = mat.name.toLowerCase();
                     if (mn.includes('tops')) topMats.push(mat);
                     if (mn.includes('bottoms')) bottomMats.push(mat);
+                    if (mat.transparent) {
+                      mat.depthWrite = false;
+                      mat.alphaTest = 0.05;
+                    }
                   }
                 });
               }
@@ -1143,7 +1148,7 @@ export const HomeRoomView: React.FC = () => {
     setIsIdleLoading(true);
     const loader = new GLTFLoader();
     loader.load(
-      `${baseUrl}3D/animations/breathing_idle.glb?v=2`,
+      `${baseUrl}3D/animations/breathing_idle.glb?v=3`,
       (animGltf) => {
         setIsIdleLoading(false);
         if (!sceneRefs.current?.alexMixer || animGltf.animations.length === 0) return;
