@@ -1215,18 +1215,14 @@ export const HomeRoomView: React.FC = () => {
 
         if (playIdleIfActive) {
           loader.load(`${baseUrl}3D/animations/breathing_idle.glb?v=4`, (animGltf) => {
-            if (!sceneRefs.current?.alexMixer || animGltf.animations.length === 0) return;
-            const rawClip =
-              animGltf.animations.find((a) => a.name.toLowerCase().includes('retarget')) ||
-              animGltf.animations[0];
-            const clip = rawClip.clone();
-            clip.tracks = clip.tracks.filter(
-              (t) => t.name.endsWith('.quaternion') || t.name === 'J_Bip_C_Hips.position'
+            if (!sceneRefs.current?.alexMixer || !sceneRefs.current.alexGroup || animGltf.animations.length === 0) return;
+            playGroundedIdleAnimation(
+              sceneRefs.current.alexGroup,
+              sceneRefs.current.alexMixer,
+              sceneRefs.current.alexActions,
+              matTopY,
+              animGltf.animations
             );
-            const action = sceneRefs.current.alexMixer.clipAction(clip);
-            action.setLoop(THREE.LoopRepeat, Infinity);
-            sceneRefs.current.alexActions['BreathingIdle'] = action;
-            action.reset().play();
           });
         }
       },
@@ -1235,19 +1231,94 @@ export const HomeRoomView: React.FC = () => {
     );
   };
 
+  const snapCharacterToMat = (charModel: THREE.Object3D, matTopY: number) => {
+    charModel.updateMatrixWorld(true);
+    const lToe = charModel.getObjectByName('J_Bip_L_ToeBase');
+    const rToe = charModel.getObjectByName('J_Bip_R_ToeBase');
+    const offsets = (charModel.userData.toeRestOffsets as { l: number; r: number } | undefined) ?? { l: 0.03, r: 0.03 };
+    const tmp = new THREE.Vector3();
+    const soleYs: number[] = [];
+    if (lToe) {
+      lToe.getWorldPosition(tmp);
+      soleYs.push(tmp.y - offsets.l);
+    }
+    if (rToe) {
+      rToe.getWorldPosition(tmp);
+      soleYs.push(tmp.y - offsets.r);
+    }
+    if (soleYs.length > 0) {
+      charModel.position.y += matTopY - Math.min(...soleYs);
+    }
+  };
+
+  const cacheCharacterRestOffsets = (charModel: THREE.Object3D) => {
+    if (charModel.userData.toeRestOffsets) return;
+    charModel.updateMatrixWorld(true);
+    const rootY = new THREE.Vector3().setFromMatrixPosition(charModel.matrixWorld).y;
+    const lToe = charModel.getObjectByName('J_Bip_L_ToeBase');
+    const rToe = charModel.getObjectByName('J_Bip_R_ToeBase');
+    const hips = charModel.getObjectByName('J_Bip_C_Hips');
+    const tmp = new THREE.Vector3();
+    const lOff = lToe ? (lToe.getWorldPosition(tmp).y - rootY) : 0.03;
+    const rOff = rToe ? (rToe.getWorldPosition(tmp).y - rootY) : 0.03;
+    const hipsH = hips ? (hips.getWorldPosition(tmp).y - rootY) : 1.0522;
+    charModel.userData.toeRestOffsets = { l: lOff, r: rOff };
+    charModel.userData.restHipsY = hipsH;
+  };
+
+  const playGroundedIdleAnimation = (
+    charModel: THREE.Object3D,
+    mixer: THREE.AnimationMixer,
+    actions: Record<string, THREE.AnimationAction>,
+    matTopY: number,
+    animations: THREE.AnimationClip[]
+  ) => {
+    cacheCharacterRestOffsets(charModel);
+    const rawClip =
+      animations.find((a) => a.name.toLowerCase().includes('retarget')) ||
+      animations[0];
+    const clip = rawClip.clone();
+    const hipsScale = ((charModel.userData.restHipsY as number) || 1.0522) / 1.0522;
+    clip.tracks = clip.tracks
+      .filter((t) => t.name.endsWith('.quaternion') || t.name === 'J_Bip_C_Hips.position')
+      .map((t) => {
+        if (t.name === 'J_Bip_C_Hips.position') {
+          const scaled = t.clone();
+          for (let i = 0; i < scaled.values.length; i++) {
+            scaled.values[i] *= hipsScale;
+          }
+          return scaled;
+        }
+        return t;
+      });
+    const action = mixer.clipAction(clip);
+    action.setLoop(THREE.LoopRepeat, Infinity);
+    actions['BreathingIdle'] = action;
+    charModel.position.y = matTopY;
+    action.reset().play();
+    mixer.update(0);
+    snapCharacterToMat(charModel, matTopY);
+  };
+
   const handleToggleIdleAnim = () => {
     const refs = sceneRefs.current;
-    if (!refs || !refs.alexMixer) return;
+    if (!refs || !refs.alexMixer || !refs.alexGroup || !refs.roomBounds) return;
+    const matTopY = refs.roomBounds.matTopY;
 
     const existing = refs.alexActions['BreathingIdle'];
     if (existing) {
       if (isIdlePlaying) {
         existing.stop();
         refs.alexMixer.stopAllAction();
+        refs.alexGroup.position.y = matTopY;
         setIsIdlePlaying(false);
         showToast('Alex: T-Pose');
       } else {
+        cacheCharacterRestOffsets(refs.alexGroup);
+        refs.alexGroup.position.y = matTopY;
         existing.reset().play();
+        refs.alexMixer.update(0);
+        snapCharacterToMat(refs.alexGroup, matTopY);
         setIsIdlePlaying(true);
         showToast('Alex: Breathing Idle');
       }
@@ -1261,18 +1332,14 @@ export const HomeRoomView: React.FC = () => {
       `${baseUrl}3D/animations/breathing_idle.glb?v=4`,
       (animGltf) => {
         setIsIdleLoading(false);
-        if (!sceneRefs.current?.alexMixer || animGltf.animations.length === 0) return;
-        const rawClip =
-          animGltf.animations.find((a) => a.name.toLowerCase().includes('retarget')) ||
-          animGltf.animations[0];
-        const clip = rawClip.clone();
-        clip.tracks = clip.tracks.filter(
-          (t) => t.name.endsWith('.quaternion') || t.name === 'J_Bip_C_Hips.position'
+        if (!sceneRefs.current?.alexMixer || !sceneRefs.current.alexGroup || animGltf.animations.length === 0) return;
+        playGroundedIdleAnimation(
+          sceneRefs.current.alexGroup,
+          sceneRefs.current.alexMixer,
+          sceneRefs.current.alexActions,
+          sceneRefs.current.roomBounds?.matTopY ?? matTopY,
+          animGltf.animations
         );
-        const action = sceneRefs.current.alexMixer.clipAction(clip);
-        action.setLoop(THREE.LoopRepeat, Infinity);
-        sceneRefs.current.alexActions['BreathingIdle'] = action;
-        action.reset().play();
         setIsIdlePlaying(true);
         showToast('Alex: Breathing Idle');
       },
