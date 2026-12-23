@@ -463,6 +463,8 @@ export const HomeRoomView: React.FC = () => {
   const [viewIndex, setViewIndex] = useState(0);
 
   const [showDressModal, setShowDressModal] = useState(false);
+  const [isIdlePlaying, setIsIdlePlaying] = useState(false);
+  const [isIdleLoading, setIsIdleLoading] = useState(false);
   const [dress, setDress] = useState<CharacterDressState>(() => {
     try {
       const saved = localStorage.getItem('rvstrangers_character_dress');
@@ -1118,6 +1120,49 @@ export const HomeRoomView: React.FC = () => {
     refs.camState.targetPitch = -0.05;
   };
 
+  const handleToggleIdleAnim = () => {
+    const refs = sceneRefs.current;
+    if (!refs || !refs.alexMixer) return;
+
+    const existing = refs.alexActions['BreathingIdle'];
+    if (existing) {
+      if (isIdlePlaying) {
+        existing.stop();
+        refs.alexMixer.stopAllAction();
+        setIsIdlePlaying(false);
+        showToast('Alex: T-Pose');
+      } else {
+        existing.reset().play();
+        setIsIdlePlaying(true);
+        showToast('Alex: Breathing Idle');
+      }
+      return;
+    }
+
+    if (isIdleLoading) return;
+    setIsIdleLoading(true);
+    const loader = new GLTFLoader();
+    loader.load(
+      `${baseUrl}3D/animations/breathing_idle.glb`,
+      (animGltf) => {
+        setIsIdleLoading(false);
+        if (!sceneRefs.current?.alexMixer || animGltf.animations.length === 0) return;
+        const clip = animGltf.animations[0];
+        const action = sceneRefs.current.alexMixer.clipAction(clip);
+        sceneRefs.current.alexActions['BreathingIdle'] = action;
+        action.reset().play();
+        setIsIdlePlaying(true);
+        showToast('Alex: Breathing Idle');
+      },
+      undefined,
+      (err) => {
+        setIsIdleLoading(false);
+        console.error('Failed to load breathing_idle.glb:', err);
+        showToast('Could not load Idle animation');
+      }
+    );
+  };
+
   const handleSaveDress = () => {
     localStorage.setItem('rvstrangers_character_dress', JSON.stringify(dress));
     setShowDressModal(false);
@@ -1552,6 +1597,25 @@ export const HomeRoomView: React.FC = () => {
                   <span>{an.label}</span>
                 </button>
               ))}
+            </div>
+          </div>
+
+          {/* Animation Command: Load & Play external Breathing Idle */}
+          <div>
+            <label className="text-[10px] font-bold uppercase text-purple-200/70">Animation</label>
+            <div className="mt-1 flex items-center gap-2">
+              <button
+                onClick={handleToggleIdleAnim}
+                disabled={isIdleLoading}
+                className={`px-3.5 py-1.5 rounded-xl text-[11px] font-extrabold border flex items-center gap-1.5 transition-all ${
+                  isIdlePlaying
+                    ? 'bg-gradient-to-r from-[#38E1FF] to-[#9D50FF] text-white border-white/50 shadow-md'
+                    : 'bg-white/10 text-purple-100 border-white/15 hover:bg-white/15'
+                }`}
+              >
+                <span>{isIdleLoading ? '⏳' : isIdlePlaying ? '⏸️' : '▶️'}</span>
+                <span>{isIdleLoading ? 'Loading...' : isIdlePlaying ? 'Idle (Playing)' : 'Idle'}</span>
+              </button>
             </div>
           </div>
 
