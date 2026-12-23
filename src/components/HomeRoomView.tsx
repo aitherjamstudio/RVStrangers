@@ -1152,8 +1152,11 @@ export const HomeRoomView: React.FC = () => {
       (animGltf) => {
         setIsIdleLoading(false);
         if (!sceneRefs.current?.alexMixer || animGltf.animations.length === 0) return;
-        const clip = animGltf.animations[0];
+        const clip =
+          animGltf.animations.find((a) => a.name.toLowerCase().includes('retarget')) ||
+          animGltf.animations[0];
         const action = sceneRefs.current.alexMixer.clipAction(clip);
+        action.setLoop(THREE.LoopRepeat, Infinity);
         sceneRefs.current.alexActions['BreathingIdle'] = action;
         action.reset().play();
         setIsIdlePlaying(true);
