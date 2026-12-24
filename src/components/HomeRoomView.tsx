@@ -15,7 +15,6 @@ import {
   X,
   Crosshair,
   RefreshCw,
-  Home,
   ChevronDown,
   ChevronUp,
 } from 'lucide-react';
@@ -462,9 +461,7 @@ export const HomeRoomView: React.FC = () => {
 
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [showEditor, setShowEditor] = useState(false);
-  const [showCustomRoomModal, setShowCustomRoomModal] = useState(false);
-  const [wallTint, setWallTint] = useState<string>('#FFFFFF');
+  const [showEditor, setShowEditor] = useState(true);
   const [showSlotRings, setShowSlotRings] = useState(true);
   const [activeCategory, setActiveCategory] = useState<SlotCategory>('all_options');
   const [slotsMeta, setSlotsMeta] = useState<SlotMeta[]>([]);
@@ -474,7 +471,7 @@ export const HomeRoomView: React.FC = () => {
   const [viewIndex, setViewIndex] = useState(0);
 
   const [showDressModal, setShowDressModal] = useState(false);
-  const [activeExtAnim, setActiveExtAnim] = useState<'none' | 'BreathingIdle' | 'SittingLaughing'>('none');
+  const [activeExtAnim, setActiveExtAnim] = useState<'none' | 'BreathingIdle' | 'SittingLaughing'>('BreathingIdle');
   const [loadingExtAnim, setLoadingExtAnim] = useState<'BreathingIdle' | 'SittingLaughing' | null>(null);
   const [dress, setDress] = useState<CharacterDressState>(() => {
     try {
@@ -754,31 +751,23 @@ export const HomeRoomView: React.FC = () => {
 
         setIsLoading(false);
 
-        // Load Medium-Poly Alex Character into the room
+        // Load active character into the room and start Breathing Idle when Room Editor is open
         loader.load(
-          `${baseUrl}3D/characters/alex.glb?v=8`,
+          `${baseUrl}3D/characters/${dress.characterId}.glb?v=8`,
           (charGltf) => {
             if (isDisposed || !sceneRefs.current) return;
-            const alex = charGltf.scene;
-            // Place Alex firmly on top of the center mat across the table facing the camera
-            alex.position.set(center.x, matTopY, center.z - 1.15);
-            alex.rotation.y = 0;
-            scene.add(alex);
+            const charModel = charGltf.scene;
+            charModel.position.set(center.x, matTopY, center.z - 1.15);
+            charModel.rotation.y = 0;
+            scene.add(charModel);
 
-            const mixer = new THREE.AnimationMixer(alex);
+            const mixer = new THREE.AnimationMixer(charModel);
             const actions: Record<string, THREE.AnimationAction> = {};
-            charGltf.animations.forEach((clip) => {
-              actions[clip.name] = mixer.clipAction(clip);
-            });
-            if (actions.Idle) {
-              actions.Idle.play();
-            }
-
             const faceMeshes: THREE.Mesh[] = [];
             const topMats: THREE.MeshStandardMaterial[] = [];
             const bottomMats: THREE.MeshStandardMaterial[] = [];
 
-            alex.traverse((node) => {
+            charModel.traverse((node) => {
               if ((node as THREE.Mesh).isMesh) {
                 const m = node as THREE.Mesh;
                 m.frustumCulled = false;
@@ -800,15 +789,38 @@ export const HomeRoomView: React.FC = () => {
               }
             });
 
-            sceneRefs.current.alexGroup = alex;
+            topMats.forEach((m) => m.color.set(dress.topColor));
+            bottomMats.forEach((m) => m.color.set(dress.bottomColor));
+            faceMeshes.forEach((mesh) => {
+              const dict = mesh.morphTargetDictionary;
+              const infl = mesh.morphTargetInfluences;
+              if (!dict || !infl) return;
+              Object.keys(dict).forEach((k) => {
+                infl[dict[k]] = k === dress.expression ? 1.0 : 0.0;
+              });
+            });
+
+            sceneRefs.current.alexGroup = charModel;
             sceneRefs.current.alexMixer = mixer;
             sceneRefs.current.alexActions = actions;
             sceneRefs.current.alexFaceMeshes = faceMeshes;
             sceneRefs.current.alexTopMats = topMats;
             sceneRefs.current.alexBottomMats = bottomMats;
+
+            loader.load(`${baseUrl}3D/animations/breathing_idle.glb?v=4`, (animGltf) => {
+              if (isDisposed || !sceneRefs.current?.alexMixer || !sceneRefs.current.alexGroup || animGltf.animations.length === 0) return;
+              playGroundedExternalAnimation(
+                'BreathingIdle',
+                sceneRefs.current.alexGroup,
+                sceneRefs.current.alexMixer,
+                sceneRefs.current.alexActions,
+                matTopY,
+                animGltf.animations
+              );
+            });
           },
           undefined,
-          (e) => console.warn('Could not load alex.glb:', e)
+          (e) => console.warn(`Could not load ${dress.characterId}.glb:`, e)
         );
       },
       undefined,
@@ -991,15 +1003,7 @@ export const HomeRoomView: React.FC = () => {
   useEffect(() => {
     const refs = sceneRefs.current;
     if (!refs) return;
-    refs.wallMaterials.forEach((m) => {
-      m.color.set(wallTint);
-    });
-  }, [wallTint]);
-
-  useEffect(() => {
-    const refs = sceneRefs.current;
-    if (!refs) return;
-    refs.slotMarkersGroup.visible = showSlotRings;
+    refs.slotMarkersGroup.visible = showSlotRings && !showDressModal;
     refs.slotMeshes.forEach((m) => {
       const slotName = m.userData.slotName as string;
       const meta = slotsMeta.find((s) => s.name === slotName);
@@ -1009,7 +1013,7 @@ export const HomeRoomView: React.FC = () => {
       const mat = m.material as THREE.MeshBasicMaterial;
       mat.color.setHex(slotName === selectedSlot ? 0x38e1ff : 0xa855f7);
     });
-  }, [showSlotRings, selectedSlot, activeCategory, slotsMeta]);
+  }, [showSlotRings, showDressModal, selectedSlot, activeCategory, slotsMeta]);
 
   useEffect(() => {
     const refs = sceneRefs.current;
@@ -1385,8 +1389,8 @@ export const HomeRoomView: React.FC = () => {
       {/* Full-bleed 3D Room Canvas */}
       <div ref={mountRef} className="w-full h-full touch-none" />
 
-      {/* Projected Outward '+' / Assigned Badges for All Visible Slots */}
-      {showSlotRings && !isLoading && (
+      {/* Projected Outward '+' / Assigned Badges for All Visible Slots (Hidden in Character Editor) */}
+      {showSlotRings && !showDressModal && !isLoading && (
         <div className="fixed inset-0 z-10 pointer-events-none overflow-hidden">
           {projectedSlots.map((p) => {
             if (!p.visible) return null;
@@ -1422,7 +1426,7 @@ export const HomeRoomView: React.FC = () => {
         </div>
       )}
 
-      {/* Top Action Bar (Clean 4-button row, no TopNav) */}
+      {/* Top Action Bar (Exit Home, Room Editor, Character) */}
       <div className="fixed top-3 sm:top-4 inset-x-3 sm:inset-x-5 z-20 flex items-center justify-between gap-2 pointer-events-auto">
         <div className="flex flex-wrap items-center gap-2">
           <button
@@ -1434,41 +1438,46 @@ export const HomeRoomView: React.FC = () => {
           </button>
 
           <button
-            onClick={() => setShowEditor((v) => !v)}
+            onClick={() => {
+              if (showDressModal) {
+                setShowDressModal(false);
+                setShowEditor(true);
+              } else {
+                setShowEditor((v) => !v);
+              }
+            }}
             className={`px-3 py-1.5 rounded-full text-[11px] font-extrabold flex items-center gap-1.5 border backdrop-blur-md shadow-lg transition-all ${
-              showEditor
+              showEditor && !showDressModal
                 ? 'bg-gradient-to-r from-[#38E1FF] to-[#9D50FF] text-white border-white/40'
                 : 'bg-[#140724]/80 text-purple-100 border-white/20 hover:bg-[#1E0B38]/90'
             }`}
           >
             <Layers className="w-3.5 h-3.5" />
             <span>Room Editor</span>
-            {showEditor ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+            {showEditor && !showDressModal ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
           </button>
 
           <button
             onClick={() => {
+              setSelectedSlot(null);
+              setShowEditor(false);
               focusCameraOnAlex();
               setShowDressModal(true);
             }}
-            className="px-3 py-1.5 rounded-full bg-[#140724]/80 hover:bg-[#1E0B38]/90 text-amber-200 border border-amber-300/35 text-[11px] font-extrabold flex items-center gap-1.5 shadow-lg backdrop-blur-md transition-all active:scale-95"
+            className={`px-3 py-1.5 rounded-full text-[11px] font-extrabold flex items-center gap-1.5 border backdrop-blur-md shadow-lg transition-all active:scale-95 ${
+              showDressModal
+                ? 'bg-gradient-to-r from-[#F59E0B] to-[#EC4899] text-white border-white/40'
+                : 'bg-[#140724]/80 hover:bg-[#1E0B38]/90 text-amber-200 border-amber-300/35'
+            }`}
           >
             <Shirt className="w-3.5 h-3.5" />
             <span>Character</span>
           </button>
-
-          <button
-            onClick={() => setShowCustomRoomModal(true)}
-            className="px-3 py-1.5 rounded-full bg-[#140724]/80 hover:bg-[#1E0B38]/90 text-cyan-200 border border-cyan-300/35 text-[11px] font-extrabold flex items-center gap-1.5 shadow-lg backdrop-blur-md transition-all active:scale-95"
-          >
-            <Home className="w-3.5 h-3.5" />
-            <span>Custom Room</span>
-          </button>
         </div>
       </div>
 
-      {/* Top Foldable ROOM EDITOR Panel (Unfolds below button bar with clean spacing) */}
-      {showEditor && (
+      {/* Top Foldable ROOM EDITOR Panel (Hidden when Character Editor is open) */}
+      {showEditor && !showDressModal && (
         <div className="fixed top-[60px] sm:top-[68px] inset-x-3 sm:inset-x-5 z-20 rounded-2xl bg-[#140B24]/85 backdrop-blur-xl border border-white/15 shadow-2xl p-3 pointer-events-auto">
           <div className="flex items-center justify-between gap-2 mb-1.5 px-1">
             <span className="text-[11px] font-extrabold tracking-wide text-white uppercase">
@@ -1580,8 +1589,8 @@ export const HomeRoomView: React.FC = () => {
         </div>
       )}
 
-      {/* Selected Slot Action Bar (Assign / Change to another / Clear) */}
-      {selectedSlotMeta && (
+      {/* Selected Slot Action Bar (Assign / Change to another / Clear — hidden in Character Editor) */}
+      {!showDressModal && selectedSlotMeta && (
         <div className="fixed bottom-[138px] left-1/2 -translate-x-1/2 z-20 max-w-[92vw] px-3.5 py-2.5 rounded-2xl bg-[#140B24]/92 border border-white/20 backdrop-blur-xl shadow-2xl flex flex-col gap-2 pointer-events-auto">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2">
@@ -1686,65 +1695,7 @@ export const HomeRoomView: React.FC = () => {
         </div>
       </div>
 
-      {/* Custom Room Modal (Wall Paint & Room Themes) */}
-      {showCustomRoomModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm">
-          <div className="w-full max-w-sm rounded-3xl bg-[#1A0D30] border border-white/20 p-5 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Home className="w-5 h-5 text-cyan-300" />
-                <h3 className="text-sm font-extrabold text-white">Custom Room</h3>
-              </div>
-              <button
-                onClick={() => setShowCustomRoomModal(false)}
-                className="p-1 rounded-full bg-white/10 text-purple-200 hover:text-white"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div>
-              <label className="text-[10px] font-bold uppercase text-purple-200/70">Wall Paint Color</label>
-              <div className="flex flex-wrap items-center gap-2.5 mt-2">
-                {[
-                  { name: 'Warm Plaster', hex: '#FFFFFF' },
-                  { name: 'Soft Sage', hex: '#CBD5C0' },
-                  { name: 'Dusty Lavender', hex: '#D8CCEA' },
-                  { name: 'Terracotta', hex: '#E0B5A4' },
-                  { name: 'Midnight Slate', hex: '#7C859E' },
-                  { name: 'Warm Sand', hex: '#F2E3CE' },
-                ].map((c) => (
-                  <button
-                    key={c.hex}
-                    onClick={() => setWallTint(c.hex)}
-                    title={c.name}
-                    style={{ backgroundColor: c.hex }}
-                    className={`w-8 h-8 rounded-full border-2 transition-transform ${
-                      wallTint === c.hex ? 'border-[#38E1FF] scale-110' : 'border-white/30'
-                    }`}
-                  />
-                ))}
-              </div>
-            </div>
-
-            <div className="p-3 rounded-2xl bg-white/5 border border-white/10">
-              <p className="text-xs font-extrabold text-white">Active Room: Modern Fireplace Lounge</p>
-              <p className="text-[11px] text-purple-200/75 mt-0.5">
-                More unlockable 3D rooms &amp; custom themes coming soon in the Store!
-              </p>
-            </div>
-
-            <button
-              onClick={() => setShowCustomRoomModal(false)}
-              className="w-full py-2.5 rounded-2xl bg-gradient-to-r from-[#38E1FF] via-[#9D50FF] to-[#EC4899] text-white text-xs font-extrabold shadow-lg"
-            >
-              Done
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* Character Studio & Facial Expression Preview Modal (Positioned cleanly at bottom so Alex stays visible!) */}
+      {/* Character Studio & Facial Expression Preview Modal (Isolated character editing) */}
       {showDressModal && (
         <div className="fixed bottom-4 inset-x-3 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 sm:w-full sm:max-w-md z-50 rounded-3xl bg-[#1A0D30]/92 backdrop-blur-xl border border-white/20 p-4 shadow-2xl space-y-3">
           <div className="flex items-center justify-between">
