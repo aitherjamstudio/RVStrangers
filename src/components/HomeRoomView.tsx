@@ -222,6 +222,30 @@ const ANIMATION_OPTIONS: { id: 'Idle' | 'Wave' | 'Typing' | 'Sit'; label: string
   { id: 'Sit', label: 'Sit', emoji: '🪑' },
 ];
 
+type ExternalAnimId = 'BreathingIdle' | 'SittingLaughing' | 'BreathingSittingLaughing';
+const EXTERNAL_ANIMS: Record<
+  ExternalAnimId,
+  { label: string; toast: string; file: string; clipMatch?: (a: THREE.AnimationClip) => boolean }
+> = {
+  BreathingIdle: {
+    label: 'Idle',
+    toast: 'Breathing Idle',
+    file: '3D/animations/breathing_idle.glb?v=4',
+    clipMatch: (a) => a.name.toLowerCase().includes('retarget'),
+  },
+  SittingLaughing: {
+    label: 'Sitting Laughing',
+    toast: 'Sitting Laughing',
+    file: '3D/animations/sitting_laughing.glb?v=1',
+    clipMatch: (a) => a.name.startsWith('Armature|') && a.name.toLowerCase().includes('retarget'),
+  },
+  BreathingSittingLaughing: {
+    label: 'Breathing Sitting',
+    toast: 'Breathing Sitting Laughing',
+    file: '3D/animations/breathing_sitting_laughing.glb?v=1',
+  },
+};
+
 interface VirtualJoystickProps {
   label: string;
   icon?: React.ReactNode;
@@ -471,8 +495,8 @@ export const HomeRoomView: React.FC = () => {
   const [viewIndex, setViewIndex] = useState(0);
 
   const [showDressModal, setShowDressModal] = useState(false);
-  const [activeExtAnim, setActiveExtAnim] = useState<'none' | 'BreathingIdle' | 'SittingLaughing'>('BreathingIdle');
-  const [loadingExtAnim, setLoadingExtAnim] = useState<'BreathingIdle' | 'SittingLaughing' | null>(null);
+  const [activeExtAnim, setActiveExtAnim] = useState<'none' | ExternalAnimId>('BreathingIdle');
+  const [loadingExtAnim, setLoadingExtAnim] = useState<ExternalAnimId | null>(null);
   const [dress, setDress] = useState<CharacterDressState>(() => {
     try {
       const saved = localStorage.getItem('rvstrangers_character_dress');
@@ -1146,7 +1170,7 @@ export const HomeRoomView: React.FC = () => {
     refs.camState.targetPitch = -0.05;
   };
 
-  const loadCharacterIntoRoom = (charId: CharacterId, activeAnimToPlay: 'none' | 'BreathingIdle' | 'SittingLaughing' = 'none') => {
+  const loadCharacterIntoRoom = (charId: CharacterId, activeAnimToPlay: 'none' | ExternalAnimId = 'none') => {
     const refs = sceneRefs.current;
     if (!refs || !refs.roomBounds) return;
     const { center, matTopY } = refs.roomBounds;
@@ -1218,10 +1242,7 @@ export const HomeRoomView: React.FC = () => {
         });
 
         if (activeAnimToPlay !== 'none') {
-          const animFile =
-            activeAnimToPlay === 'SittingLaughing'
-              ? '3D/animations/sitting_laughing.glb?v=1'
-              : '3D/animations/breathing_idle.glb?v=4';
+          const animFile = EXTERNAL_ANIMS[activeAnimToPlay].file;
           loader.load(`${baseUrl}${animFile}`, (animGltf) => {
             if (!sceneRefs.current?.alexMixer || !sceneRefs.current.alexGroup || animGltf.animations.length === 0) return;
             playGroundedExternalAnimation(
@@ -1276,7 +1297,7 @@ export const HomeRoomView: React.FC = () => {
   };
 
   const playGroundedExternalAnimation = (
-    animId: 'BreathingIdle' | 'SittingLaughing',
+    animId: ExternalAnimId,
     charModel: THREE.Object3D,
     mixer: THREE.AnimationMixer,
     actions: Record<string, THREE.AnimationAction>,
@@ -1285,11 +1306,8 @@ export const HomeRoomView: React.FC = () => {
   ) => {
     cacheCharacterRestOffsets(charModel);
     mixer.stopAllAction();
-    const rawClip =
-      (animId === 'SittingLaughing'
-        ? animations.find((a) => a.name.startsWith('Armature|') && a.name.toLowerCase().includes('retarget'))
-        : animations.find((a) => a.name.toLowerCase().includes('retarget'))) ||
-      animations[0];
+    const matcher = EXTERNAL_ANIMS[animId].clipMatch;
+    const rawClip = (matcher ? animations.find(matcher) : undefined) || animations[0];
     const clip = rawClip.clone();
     const hipsScale = ((charModel.userData.restHipsY as number) || 1.0522) / 1.0522;
     clip.tracks = clip.tracks
@@ -1313,11 +1331,11 @@ export const HomeRoomView: React.FC = () => {
     snapCharacterToMat(charModel, matTopY);
   };
 
-  const handleToggleExtAnim = (animId: 'BreathingIdle' | 'SittingLaughing') => {
+  const handleToggleExtAnim = (animId: ExternalAnimId) => {
     const refs = sceneRefs.current;
     if (!refs || !refs.alexMixer || !refs.alexGroup || !refs.roomBounds) return;
     const matTopY = refs.roomBounds.matTopY;
-    const label = animId === 'SittingLaughing' ? 'Sitting Laughing' : 'Breathing Idle';
+    const { toast: label, file: animFile } = EXTERNAL_ANIMS[animId];
 
     if (activeExtAnim === animId) {
       refs.alexMixer.stopAllAction();
@@ -1342,10 +1360,6 @@ export const HomeRoomView: React.FC = () => {
 
     if (loadingExtAnim) return;
     setLoadingExtAnim(animId);
-    const animFile =
-      animId === 'SittingLaughing'
-        ? '3D/animations/sitting_laughing.glb?v=1'
-        : '3D/animations/breathing_idle.glb?v=4';
     const loader = new GLTFLoader();
     loader.load(
       `${baseUrl}${animFile}`,
@@ -1783,18 +1797,14 @@ export const HomeRoomView: React.FC = () => {
           <div>
             <label className="text-[10px] font-bold uppercase text-purple-200/70">Animation</label>
             <div className="mt-1 flex flex-wrap items-center gap-2">
-              {(
-                [
-                  { id: 'BreathingIdle', label: 'Idle' },
-                  { id: 'SittingLaughing', label: 'Sitting Laughing' },
-                ] as const
-              ).map((anim) => {
-                const isPlaying = activeExtAnim === anim.id;
-                const isLoadingThis = loadingExtAnim === anim.id;
+              {(Object.keys(EXTERNAL_ANIMS) as ExternalAnimId[]).map((animId) => {
+                const anim = EXTERNAL_ANIMS[animId];
+                const isPlaying = activeExtAnim === animId;
+                const isLoadingThis = loadingExtAnim === animId;
                 return (
                   <button
-                    key={anim.id}
-                    onClick={() => handleToggleExtAnim(anim.id)}
+                    key={animId}
+                    onClick={() => handleToggleExtAnim(animId)}
                     disabled={loadingExtAnim !== null}
                     className={`px-3.5 py-1.5 rounded-xl text-[11px] font-extrabold border flex items-center gap-1.5 transition-all ${
                       isPlaying
