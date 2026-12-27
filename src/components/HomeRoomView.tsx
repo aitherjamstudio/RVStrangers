@@ -21,7 +21,7 @@ import {
 import { useGameStore } from '../store/useGameStore';
 
 type LightPresetId = 'cozy' | 'daylight' | 'neon';
-type SlotCategory = 'all_options' | 'all' | 'multi' | 'seating' | 'tables' | 'decor' | 'lighting' | 'walls';
+type SlotCategory = 'all_options' | 'multi' | 'seating' | 'tables' | 'decor' | 'lighting' | 'walls';
 
 interface LightPreset {
   id: LightPresetId;
@@ -488,7 +488,12 @@ export const HomeRoomView: React.FC = () => {
   const [viewIndex, setViewIndex] = useState(0);
 
   const [showDressModal, setShowDressModal] = useState(false);
-  const [charEditorTab, setCharEditorTab] = useState<'none' | 'character' | 'outfits'>('none');
+  const [charEditorTab, setCharEditorTab] = useState<'none' | 'character' | 'outfits' | 'preview'>('outfits');
+  const [outfitPlaceholders, setOutfitPlaceholders] = useState<{ shirt: string; pant: string; shoes: string }>({
+    shirt: 'Default',
+    pant: 'Default',
+    shoes: 'Default',
+  });
   const [activeExtAnim, setActiveExtAnim] = useState<'none' | ExternalAnimId>('BreathingIdle');
   const [loadingExtAnim, setLoadingExtAnim] = useState<ExternalAnimId | null>(null);
   const [dress, setDress] = useState<CharacterDressState>(() => {
@@ -546,7 +551,7 @@ export const HomeRoomView: React.FC = () => {
   activeCategoryRef.current = activeCategory;
 
   const filteredSlots = useMemo(() => {
-    if (activeCategory === 'all_options' || activeCategory === 'all') return slotsMeta;
+    if (activeCategory === 'all_options') return slotsMeta;
     return slotsMeta.filter((s) => s.category === activeCategory);
   }, [slotsMeta, activeCategory]);
 
@@ -959,7 +964,7 @@ export const HomeRoomView: React.FC = () => {
         const h = renderer.domElement.clientHeight;
         const cat = activeCategoryRef.current;
         const nextProjected: ProjectedSlot[] = slotsMetaRef.current
-          .filter((s) => cat === 'all_options' || cat === 'all' || s.category === cat)
+          .filter((s) => cat === 'all_options' || s.category === cat)
           .map((s) => {
             tmpVec.copy(s.worldPos);
             if (s.anchorType === 'floor') {
@@ -1026,7 +1031,7 @@ export const HomeRoomView: React.FC = () => {
       const slotName = m.userData.slotName as string;
       const meta = slotsMeta.find((s) => s.name === slotName);
       const matchesCat =
-        activeCategory === 'all_options' || activeCategory === 'all' || meta?.category === activeCategory;
+        activeCategory === 'all_options' || meta?.category === activeCategory;
       m.visible = matchesCat;
       const mat = m.material as THREE.MeshBasicMaterial;
       mat.color.setHex(slotName === selectedSlot ? 0x38e1ff : 0xa855f7);
@@ -1451,7 +1456,7 @@ export const HomeRoomView: React.FC = () => {
         <div className="flex flex-wrap items-center gap-2">
           <button
             onClick={() => setScreen('dashboard')}
-            className="px-3 py-1.5 rounded-full bg-rose-500/85 hover:bg-rose-500 text-white border border-white/30 text-[11px] font-extrabold flex items-center gap-1.5 shadow-lg backdrop-blur-md transition-all active:scale-95"
+            className="px-3.5 py-1.5 rounded-full bg-gradient-to-b from-[#FF5D73] to-[#D91E46] hover:brightness-110 text-white border border-white/40 text-[11px] font-extrabold flex items-center gap-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_4px_12px_rgba(0,0,0,0.35)] transition-all active:scale-95"
           >
             <LogOut className="w-3.5 h-3.5" />
             <span>Exit Home</span>
@@ -1466,10 +1471,10 @@ export const HomeRoomView: React.FC = () => {
                 setShowEditor((v) => !v);
               }
             }}
-            className={`px-3 py-1.5 rounded-full text-[11px] font-extrabold flex items-center gap-1.5 border backdrop-blur-md shadow-lg transition-all ${
+            className={`px-3.5 py-1.5 rounded-full text-[11px] font-extrabold flex items-center gap-1.5 border shadow-[inset_0_1px_0_rgba(255,255,255,0.4),0_4px_12px_rgba(0,0,0,0.35)] transition-all active:scale-95 ${
               showEditor && !showDressModal
-                ? 'bg-gradient-to-r from-[#38E1FF] to-[#9D50FF] text-white border-white/40'
-                : 'bg-[#140724]/80 text-purple-100 border-white/20 hover:bg-[#1E0B38]/90'
+                ? 'bg-gradient-to-b from-[#4F7BFF] to-[#3B38D0] text-white border-white/45'
+                : 'bg-[#1D1234]/85 text-purple-100 border-white/25 hover:bg-[#2A1A4A]/90'
             }`}
           >
             <Layers className="w-3.5 h-3.5" />
@@ -1481,14 +1486,14 @@ export const HomeRoomView: React.FC = () => {
             onClick={() => {
               setSelectedSlot(null);
               setShowEditor(false);
-              setCharEditorTab('none');
+              setCharEditorTab('outfits');
               focusCameraOnAlex();
               setShowDressModal(true);
             }}
-            className={`px-3 py-1.5 rounded-full text-[11px] font-extrabold flex items-center gap-1.5 border backdrop-blur-md shadow-lg transition-all active:scale-95 ${
+            className={`px-3.5 py-1.5 rounded-full text-[11px] font-extrabold flex items-center gap-1.5 border shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_4px_12px_rgba(0,0,0,0.35)] transition-all active:scale-95 ${
               showDressModal
-                ? 'bg-gradient-to-r from-[#F59E0B] to-[#EC4899] text-white border-white/40'
-                : 'bg-[#140724]/80 hover:bg-[#1E0B38]/90 text-amber-200 border-amber-300/35'
+                ? 'bg-gradient-to-r from-[#FF9F43] to-[#FF3E8D] text-white border-white/50'
+                : 'bg-gradient-to-r from-[#F59E0B]/85 to-[#EC4899]/85 hover:brightness-110 text-white border-white/35'
             }`}
           >
             <Shirt className="w-3.5 h-3.5" />
@@ -1517,11 +1522,10 @@ export const HomeRoomView: React.FC = () => {
             </div>
           </div>
 
-          {/* All Options / All Slots + Category Tabs (wrapped, no horizontal scroll) */}
+          {/* All Options + Category Tabs (wrapped, no horizontal scroll) */}
           <div className="flex flex-wrap items-center gap-1 pb-2">
             {([
               { id: 'all_options', label: 'All Options' },
-              { id: 'all', label: 'All Slots' },
               { id: 'multi', label: 'Multi-Slot' },
               { id: 'seating', label: 'Seating' },
               { id: 'tables', label: 'Tables' },
@@ -1718,18 +1722,18 @@ export const HomeRoomView: React.FC = () => {
       </div>
       )}
 
-      {/* Character Studio & Facial Expression Preview (Compact bar below character; expands on click) */}
+      {/* Character Studio (Glossy bottom bar + expandable drawer; Edit Outfits open by default) */}
       {showDressModal && (
         <div className="fixed bottom-4 inset-x-3 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 sm:w-full sm:max-w-md z-50 flex flex-col gap-2 pointer-events-auto">
           {charEditorTab === 'character' && (
-            <div className="rounded-3xl bg-[#1A0D30]/92 backdrop-blur-xl border border-white/20 p-3.5 shadow-2xl space-y-2.5">
+            <div className="rounded-3xl bg-[#1E1433]/82 backdrop-blur-xl border border-white/25 p-3.5 shadow-[0_12px_36px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.2)] space-y-2.5">
               <div className="flex items-center justify-between">
-                <label className="text-[10px] font-bold uppercase text-purple-200/80">
-                  Change Character ({dress.character})
+                <label className="text-[11px] font-extrabold uppercase tracking-wide text-white/90">
+                  🧑 Change Character ({dress.character})
                 </label>
                 <button
                   onClick={() => setCharEditorTab('none')}
-                  className="p-1 rounded-full bg-white/10 text-purple-200 hover:text-white"
+                  className="w-6 h-6 rounded-full bg-gradient-to-b from-[#FF5B6E] to-[#E11D48] text-white border border-white/40 flex items-center justify-center shadow"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -1742,10 +1746,10 @@ export const HomeRoomView: React.FC = () => {
                       setDress((d) => ({ ...d, characterId: ch.id, character: ch.label }));
                       loadCharacterIntoRoom(ch.id, activeExtAnim);
                     }}
-                    className={`px-2 py-2 rounded-xl text-[11px] font-extrabold border transition-all ${
+                    className={`px-2 py-2 rounded-full text-[11px] font-extrabold border shadow-[inset_0_1px_0_rgba(255,255,255,0.3)] transition-all ${
                       dress.characterId === ch.id
-                        ? 'bg-gradient-to-r from-[#38E1FF] to-[#9D50FF] text-white border-white/50'
-                        : 'bg-white/5 text-purple-100 border-white/10 hover:bg-white/10'
+                        ? 'bg-gradient-to-r from-[#38E1FF] to-[#9D50FF] text-white border-white/60'
+                        : 'bg-white/10 text-purple-100 border-white/20 hover:bg-white/15'
                     }`}
                   >
                     {ch.label}
@@ -1756,66 +1760,91 @@ export const HomeRoomView: React.FC = () => {
           )}
 
           {charEditorTab === 'outfits' && (
-            <div className="rounded-3xl bg-[#1A0D30]/92 backdrop-blur-xl border border-white/20 p-3.5 shadow-2xl space-y-3 max-h-[52vh] overflow-y-auto no-scrollbar">
+            <div className="rounded-3xl bg-[#1E1433]/82 backdrop-blur-xl border border-white/25 p-3.5 shadow-[0_12px_36px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.2)] space-y-3">
               <div className="flex items-center justify-between">
-                <label className="text-[10px] font-bold uppercase text-purple-200/80">
-                  Edit Outfits &amp; Style
+                <label className="text-[11px] font-extrabold uppercase tracking-wide text-white/90">
+                  👕 Edit Outfits
                 </label>
                 <button
                   onClick={() => setCharEditorTab('none')}
-                  className="p-1 rounded-full bg-white/10 text-purple-200 hover:text-white"
+                  className="w-6 h-6 rounded-full bg-gradient-to-b from-[#FF5B6E] to-[#E11D48] text-white border border-white/40 flex items-center justify-center shadow"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
               </div>
 
-              {/* T-Shirt & Pant Colors */}
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="text-[10px] font-bold uppercase text-purple-200/70">Shirt Color</label>
-                  <div className="flex flex-wrap items-center gap-1.5 mt-1">
-                    {['#FFFFFF', '#9D50FF', '#EC4899', '#38BDF8', '#F59E0B', '#10B981'].map((c) => (
-                      <button
-                        key={c}
-                        onClick={() => setDress((d) => ({ ...d, topColor: c }))}
-                        style={{ backgroundColor: c }}
-                        className={`w-6 h-6 rounded-full border-2 transition-transform ${
-                          dress.topColor === c ? 'border-[#38E1FF] scale-110' : 'border-white/25'
-                        }`}
-                      />
-                    ))}
+              {(
+                [
+                  { key: 'shirt', label: '👕 Shirt Textures', options: ['Default', 'Street', 'Cyber', 'Classic'] },
+                  { key: 'pant', label: '👖 Pant Textures', options: ['Default', 'Cargo', 'Denim', 'Track'] },
+                  { key: 'shoes', label: '👟 Shoes Textures', options: ['Default', 'Sneakers', 'Boots', 'Runner'] },
+                ] as const
+              ).map((slot) => (
+                <div key={slot.key}>
+                  <label className="text-[10px] font-bold uppercase text-purple-200/75">{slot.label}</label>
+                  <div className="grid grid-cols-4 gap-1.5 mt-1">
+                    {slot.options.map((opt) => {
+                      const active = outfitPlaceholders[slot.key] === opt;
+                      return (
+                        <button
+                          key={opt}
+                          onClick={() => {
+                            setOutfitPlaceholders((p) => ({ ...p, [slot.key]: opt }));
+                            showToast(`${slot.key.toUpperCase()}: ${opt} (Texture slot ready)`);
+                          }}
+                          className={`px-2 py-1.5 rounded-full text-[10px] font-extrabold border shadow-[inset_0_1px_0_rgba(255,255,255,0.25)] transition-all ${
+                            active
+                              ? 'bg-gradient-to-r from-[#38E1FF] to-[#9D50FF] text-white border-white/60'
+                              : 'bg-white/10 text-purple-100 border-white/20 hover:bg-white/15'
+                          }`}
+                        >
+                          {opt}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
+              ))}
 
-                <div>
-                  <label className="text-[10px] font-bold uppercase text-purple-200/70">Pant Color</label>
-                  <div className="flex flex-wrap items-center gap-1.5 mt-1">
-                    {['#FFFFFF', '#334155', '#1E293B', '#4B5320', '#5C4033', '#111827'].map((c) => (
-                      <button
-                        key={c}
-                        onClick={() => setDress((d) => ({ ...d, bottomColor: c }))}
-                        style={{ backgroundColor: c }}
-                        className={`w-6 h-6 rounded-full border-2 transition-transform ${
-                          dress.bottomColor === c ? 'border-[#38E1FF] scale-110' : 'border-white/25'
-                        }`}
-                      />
-                    ))}
-                  </div>
-                </div>
+              <button
+                onClick={() => {
+                  handleSaveDress();
+                  setCharEditorTab('none');
+                }}
+                className="w-full py-2 rounded-full bg-gradient-to-r from-[#38E1FF] via-[#9D50FF] to-[#EC4899] text-white text-xs font-extrabold border border-white/50 shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_4px_14px_rgba(0,0,0,0.35)] flex items-center justify-center gap-1.5"
+              >
+                <Check className="w-3.5 h-3.5" />
+                <span>Save Character Look</span>
+              </button>
+            </div>
+          )}
+
+          {charEditorTab === 'preview' && (
+            <div className="rounded-3xl bg-[#1E1433]/82 backdrop-blur-xl border border-white/25 p-3.5 shadow-[0_12px_36px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.2)] space-y-3">
+              <div className="flex items-center justify-between">
+                <label className="text-[11px] font-extrabold uppercase tracking-wide text-white/90">
+                  ✨ Preview Character
+                </label>
+                <button
+                  onClick={() => setCharEditorTab('none')}
+                  className="w-6 h-6 rounded-full bg-gradient-to-b from-[#FF5B6E] to-[#E11D48] text-white border border-white/40 flex items-center justify-center shadow"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
               </div>
 
               {/* Facial Expressions Preview */}
               <div>
-                <label className="text-[10px] font-bold uppercase text-purple-200/70">Facial Expression</label>
+                <label className="text-[10px] font-bold uppercase text-purple-200/75">😊 Facial Expression</label>
                 <div className="grid grid-cols-3 gap-1.5 mt-1">
                   {EXPRESSION_OPTIONS.map((ex) => (
                     <button
                       key={ex.id}
                       onClick={() => setDress((d) => ({ ...d, expression: ex.id }))}
-                      className={`px-2 py-1.5 rounded-xl text-[10px] font-bold border flex items-center justify-center gap-1 transition-all ${
+                      className={`px-2 py-1.5 rounded-full text-[10px] font-extrabold border shadow-[inset_0_1px_0_rgba(255,255,255,0.25)] flex items-center justify-center gap-1 transition-all ${
                         dress.expression === ex.id
-                          ? 'bg-gradient-to-r from-[#38E1FF] to-[#9D50FF] text-white border-white/50'
-                          : 'bg-white/5 text-purple-100 border-white/10 hover:bg-white/10'
+                          ? 'bg-gradient-to-r from-[#38E1FF] to-[#9D50FF] text-white border-white/60'
+                          : 'bg-white/10 text-purple-100 border-white/20 hover:bg-white/15'
                       }`}
                     >
                       <span>{ex.emoji}</span>
@@ -1827,8 +1856,8 @@ export const HomeRoomView: React.FC = () => {
 
               {/* Animation Commands: Load & Play external animations */}
               <div>
-                <label className="text-[10px] font-bold uppercase text-purple-200/70">Animation</label>
-                <div className="mt-1 flex flex-wrap items-center gap-2">
+                <label className="text-[10px] font-bold uppercase text-purple-200/75">🏃 Animation</label>
+                <div className="mt-1 flex flex-wrap items-center gap-1.5">
                   {(Object.keys(EXTERNAL_ANIMS) as ExternalAnimId[]).map((animId) => {
                     const anim = EXTERNAL_ANIMS[animId];
                     const isPlaying = activeExtAnim === animId;
@@ -1838,10 +1867,10 @@ export const HomeRoomView: React.FC = () => {
                         key={animId}
                         onClick={() => handleToggleExtAnim(animId)}
                         disabled={loadingExtAnim !== null}
-                        className={`px-3 py-1.5 rounded-xl text-[11px] font-extrabold border flex items-center gap-1.5 transition-all ${
+                        className={`px-3 py-1.5 rounded-full text-[10.5px] font-extrabold border shadow-[inset_0_1px_0_rgba(255,255,255,0.25)] flex items-center gap-1.5 transition-all ${
                           isPlaying
-                            ? 'bg-gradient-to-r from-[#38E1FF] to-[#9D50FF] text-white border-white/50 shadow-md'
-                            : 'bg-white/10 text-purple-100 border-white/15 hover:bg-white/15'
+                            ? 'bg-gradient-to-r from-[#38E1FF] to-[#9D50FF] text-white border-white/60 shadow-md'
+                            : 'bg-white/10 text-purple-100 border-white/20 hover:bg-white/15'
                         }`}
                       >
                         <span>{isLoadingThis ? '⏳' : isPlaying ? '⏸️' : '▶️'}</span>
@@ -1851,53 +1880,43 @@ export const HomeRoomView: React.FC = () => {
                   })}
                 </div>
               </div>
-
-              <button
-                onClick={() => {
-                  handleSaveDress();
-                  setCharEditorTab('none');
-                }}
-                className="w-full py-2 rounded-2xl bg-gradient-to-r from-[#38E1FF] via-[#9D50FF] to-[#EC4899] text-white text-xs font-extrabold shadow-lg"
-              >
-                Save Character Look
-              </button>
             </div>
           )}
 
-          {/* Compact Bottom Bar below character */}
-          <div className="rounded-2xl bg-[#1A0D30]/90 backdrop-blur-xl border border-white/20 p-2 shadow-2xl flex items-center gap-2">
+          {/* Glossy 3-button Bottom Bar below character */}
+          <div className="rounded-2xl bg-[#1E1433]/85 backdrop-blur-xl border border-white/25 p-1.5 shadow-[0_8px_24px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.2)] grid grid-cols-3 gap-1.5">
             <button
               onClick={() => setCharEditorTab((t) => (t === 'character' ? 'none' : 'character'))}
-              className={`flex-1 py-2 px-3 rounded-xl text-xs font-extrabold border flex items-center justify-center gap-1.5 transition-all ${
+              className={`py-2 px-2 rounded-xl text-[10.5px] font-extrabold border shadow-[inset_0_1px_0_rgba(255,255,255,0.3)] flex items-center justify-center gap-1 transition-all ${
                 charEditorTab === 'character'
-                  ? 'bg-gradient-to-r from-[#38E1FF] to-[#9D50FF] text-white border-white/50'
-                  : 'bg-white/10 text-purple-100 border-white/15 hover:bg-white/15'
+                  ? 'bg-gradient-to-r from-[#38E1FF] to-[#9D50FF] text-white border-white/55'
+                  : 'bg-white/10 text-purple-100 border-white/20 hover:bg-white/15'
               }`}
             >
               <span>🧑</span>
-              <span>Change Character</span>
+              <span className="truncate">Change Character</span>
             </button>
             <button
               onClick={() => setCharEditorTab((t) => (t === 'outfits' ? 'none' : 'outfits'))}
-              className={`flex-1 py-2 px-3 rounded-xl text-xs font-extrabold border flex items-center justify-center gap-1.5 transition-all ${
+              className={`py-2 px-2 rounded-xl text-[10.5px] font-extrabold border shadow-[inset_0_1px_0_rgba(255,255,255,0.35)] flex items-center justify-center gap-1 transition-all ${
                 charEditorTab === 'outfits'
-                  ? 'bg-gradient-to-r from-[#F59E0B] to-[#EC4899] text-white border-white/50'
-                  : 'bg-white/10 text-purple-100 border-white/15 hover:bg-white/15'
+                  ? 'bg-gradient-to-r from-[#FF9F43] to-[#FF3E8D] text-white border-white/55'
+                  : 'bg-white/10 text-purple-100 border-white/20 hover:bg-white/15'
               }`}
             >
-              <Shirt className="w-3.5 h-3.5" />
-              <span>Edit Outfits</span>
+              <Shirt className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">Edit Outfits</span>
             </button>
             <button
-              onClick={() => {
-                setShowDressModal(false);
-                setCharEditorTab('none');
-                setShowEditor(true);
-              }}
-              className="p-2 rounded-xl bg-white/10 text-purple-200 hover:text-white border border-white/15"
-              title="Close Character Editor"
+              onClick={() => setCharEditorTab((t) => (t === 'preview' ? 'none' : 'preview'))}
+              className={`py-2 px-2 rounded-xl text-[10.5px] font-extrabold border shadow-[inset_0_1px_0_rgba(255,255,255,0.3)] flex items-center justify-center gap-1 transition-all ${
+                charEditorTab === 'preview'
+                  ? 'bg-gradient-to-r from-[#38E1FF] to-[#9D50FF] text-white border-white/55'
+                  : 'bg-white/10 text-purple-100 border-white/20 hover:bg-white/15'
+              }`}
             >
-              <X className="w-4 h-4" />
+              <span>✨</span>
+              <span className="truncate">Preview Character</span>
             </button>
           </div>
         </div>
