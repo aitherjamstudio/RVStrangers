@@ -11,7 +11,6 @@ import {
   Footprints,
   Camera,
   Trash2,
-  Check,
   X,
   Crosshair,
   RefreshCw,
@@ -105,45 +104,108 @@ interface SlotVariant {
   emoji: string;
   color: number;
   accent?: number;
+  price?: string;
 }
+
+const DEFAULT_ASSIGNED_SLOTS: Record<string, string> = {
+  SLOT_ceiling_light_01: 'default_pendant',
+  SLOT_center_desk_01: 'default_oak',
+  SLOT_table_chairs: 'default_wood',
+  SLOT_curtains: 'default_charcoal',
+  SLOT_fireplace: 'default_fire',
+  SLOT_window_view: 'default_garden',
+  SLOT_walls: 'default_plaster',
+};
+
+const LIGHT_COLOR_OPTIONS: { id: string; label: string; color: number; price: string }[] = [
+  { id: 'warm_amber', label: 'Warm Amber', color: 0xffd29d, price: 'Free' },
+  { id: 'pure_white', label: 'Pure White', color: 0xffffff, price: '🪙 100' },
+  { id: 'cyber_cyan', label: 'Cyber Cyan', color: 0x38e1ff, price: '💎 15' },
+  { id: 'rose_pink', label: 'Rose Pink', color: 0xf472b6, price: '💎 15' },
+  { id: 'emerald_glow', label: 'Emerald', color: 0x34d399, price: '💎 20' },
+];
 
 const SLOT_VARIANTS: Record<string, SlotVariant[]> = {
   multi: [
-    { id: 'lamp', label: 'Table Lamp', emoji: '💡', color: 0xffd296, accent: 0xc79f56 },
-    { id: 'books', label: 'Books Stack', emoji: '📚', color: 0x6d4c41, accent: 0x3e5c76 },
-    { id: 'vase', label: 'Ceramic Vase', emoji: '🏺', color: 0xe6dfd5, accent: 0xb6895b },
-    { id: 'plant', label: 'Mini Plant', emoji: '🪴', color: 0x4b7f47, accent: 0xe6dfd5 },
-    { id: 'mug', label: 'Coffee Mug', emoji: '☕', color: 0xf5f0e8, accent: 0x3b2618 },
+    { id: 'lamp', label: 'Table Lamp', emoji: '💡', color: 0xffd296, accent: 0xc79f56, price: '🪙 120' },
+    { id: 'books', label: 'Books Stack', emoji: '📚', color: 0x6d4c41, accent: 0x3e5c76, price: '🪙 80' },
+    { id: 'vase', label: 'Ceramic Vase', emoji: '🏺', color: 0xe6dfd5, accent: 0xb6895b, price: '🪙 100' },
+    { id: 'plant', label: 'Mini Plant', emoji: '🪴', color: 0x4b7f47, accent: 0xe6dfd5, price: '🪙 90' },
+    { id: 'mug', label: 'Coffee Mug', emoji: '☕', color: 0xf5f0e8, accent: 0x3b2618, price: '🪙 50' },
   ],
   seating: [
-    { id: 'linen_sofa', label: 'Linen Sofa', emoji: '🛋️', color: 0xe6dfd5 },
-    { id: 'velvet_sofa', label: 'Velvet Purple', emoji: '💜', color: 0x7e3af2 },
-    { id: 'leather_sofa', label: 'Warm Leather', emoji: '🤎', color: 0x8b5a3c },
+    { id: 'linen_sofa', label: 'Linen Sofa', emoji: '🛋️', color: 0xe6dfd5, price: '🪙 350' },
+    { id: 'velvet_sofa', label: 'Velvet Purple', emoji: '💜', color: 0x7e3af2, price: '💎 25' },
+    { id: 'leather_sofa', label: 'Warm Leather', emoji: '🤎', color: 0x8b5a3c, price: '🪙 450' },
+  ],
+  table_chairs: [
+    { id: 'default_wood', label: 'Default Wood', emoji: '🪑', color: 0x8b5a3c, accent: 0x3b5b7a, price: 'Free' },
+    { id: 'walnut_leather', label: 'Walnut & Tan', emoji: '🤎', color: 0x4a2e1b, accent: 0x9c6644, price: '🪙 200' },
+    { id: 'matte_black', label: 'Matte Black', emoji: '🖤', color: 0x222228, accent: 0x475569, price: '🪙 250' },
+    { id: 'cream_gold', label: 'Cream & Gold', emoji: '🤍', color: 0xd4af37, accent: 0xf3ede2, price: '💎 20' },
+    { id: 'cyber_neon', label: 'Cyber Purple', emoji: '💜', color: 0x1e1b4b, accent: 0x9d50ff, price: '💎 30' },
   ],
   desk: [
-    { id: 'table_2p', label: '2P Round Oak', emoji: '🪵', color: 0xc29568 },
-    { id: 'table_4p', label: '4P Square Slate', emoji: '⬛', color: 0x334155 },
-    { id: 'table_8p', label: '8P Grand Lounge', emoji: '👑', color: 0x6d3b8e },
+    { id: 'default_oak', label: 'Default Oak', emoji: '🪵', color: 0xc29568, price: 'Free' },
+    { id: 'table_2p', label: '2P Round Oak', emoji: '🪵', color: 0xa67c52, price: '🪙 250' },
+    { id: 'table_4p', label: '4P Square Slate', emoji: '⬛', color: 0x334155, price: '🪙 400' },
+    { id: 'table_8p', label: '8P Grand Lounge', emoji: '👑', color: 0x6d3b8e, price: '💎 30' },
   ],
   tables: [
-    { id: 'oak', label: 'Natural Oak', emoji: '🪵', color: 0xb6895b },
-    { id: 'walnut', label: 'Dark Walnut', emoji: '🤎', color: 0x5c3d28 },
-    { id: 'cream', label: 'Matte Cream', emoji: '🤍', color: 0xeae4dc },
+    { id: 'oak', label: 'Natural Oak', emoji: '🪵', color: 0xb6895b, price: '🪙 200' },
+    { id: 'walnut', label: 'Dark Walnut', emoji: '🤎', color: 0x5c3d28, price: '🪙 240' },
+    { id: 'cream', label: 'Matte Cream', emoji: '🤍', color: 0xeae4dc, price: '🪙 220' },
   ],
   decor: [
-    { id: 'fiddle', label: 'Fiddle Leaf Fig', emoji: '🪴', color: 0x4b7f47, accent: 0xe6dfd5 },
-    { id: 'monstera', label: 'Monstera Pot', emoji: '🌿', color: 0x2f6f4e, accent: 0x334155 },
-    { id: 'olive', label: 'Olive Tree', emoji: '🫒', color: 0x6d8c5a, accent: 0xc2a88c },
+    { id: 'fiddle', label: 'Fiddle Leaf Fig', emoji: '🪴', color: 0x4b7f47, accent: 0xe6dfd5, price: '🪙 150' },
+    { id: 'monstera', label: 'Monstera Pot', emoji: '🌿', color: 0x2f6f4e, accent: 0x334155, price: '🪙 180' },
+    { id: 'olive', label: 'Olive Tree', emoji: '🫒', color: 0x6d8c5a, accent: 0xc2a88c, price: '💎 15' },
+  ],
+  ceiling_light: [
+    { id: 'default_pendant', label: 'Default Pendant', emoji: '💡', color: 0xf5e6cc, accent: 0x26262b, price: 'Free' },
+    { id: 'warm_arc', label: 'Gold Chandelier', emoji: '✨', color: 0xffd296, accent: 0xc79f56, price: '🪙 300' },
+    { id: 'neon_tube', label: 'Neon Ring', emoji: '🔮', color: 0x38e1ff, accent: 0x1e1b4b, price: '💎 25' },
+    { id: 'brass_lamp', label: 'Minimal Spot', emoji: '🔦', color: 0xfde68a, accent: 0x334155, price: '🪙 200' },
   ],
   lighting: [
-    { id: 'warm_arc', label: 'Warm Arc Lamp', emoji: '💡', color: 0xffd296, accent: 0x26262b },
-    { id: 'neon_tube', label: 'Neon Glow Lamp', emoji: '✨', color: 0x38e1ff, accent: 0x1e1b4b },
-    { id: 'brass_lamp', label: 'Brass Studio', emoji: '🔦', color: 0xfde68a, accent: 0xc79f56 },
+    { id: 'warm_arc', label: 'Warm Arc Lamp', emoji: '💡', color: 0xffd296, accent: 0x26262b, price: '🪙 180' },
+    { id: 'neon_tube', label: 'Neon Glow Lamp', emoji: '✨', color: 0x38e1ff, accent: 0x1e1b4b, price: '💎 20' },
+    { id: 'brass_lamp', label: 'Brass Studio', emoji: '🔦', color: 0xfde68a, accent: 0xc79f56, price: '🪙 220' },
+  ],
+  fireplace: [
+    { id: 'default_fire', label: 'Warm Fire', emoji: '🔥', color: 0xff7b29, accent: 0xffaa44, price: 'Free' },
+    { id: 'golden_ember', label: 'Golden Ember', emoji: '✨', color: 0xfbbf24, accent: 0xf59e0b, price: '🪙 150' },
+    { id: 'blue_plasma', label: 'Blue Flame', emoji: '💙', color: 0x38bdf8, accent: 0x0ea5e9, price: '💎 15' },
+    { id: 'purple_arcane', label: 'Purple Flame', emoji: '🔮', color: 0xa855f7, accent: 0xec4899, price: '💎 20' },
+    { id: 'off', label: 'Fire Off', emoji: '🌑', color: 0x1e1b2e, price: 'Free' },
+  ],
+  curtains: [
+    { id: 'default_charcoal', label: 'Default Charcoal', emoji: '🪟', color: 0xffffff, price: 'Free' },
+    { id: 'warm_beige', label: 'Warm Beige', emoji: '🤎', color: 0xe8d5c4, price: '🪙 120' },
+    { id: 'velvet_navy', label: 'Velvet Navy', emoji: '💙', color: 0x3b5998, price: '🪙 150' },
+    { id: 'emerald', label: 'Emerald', emoji: '💚', color: 0x348c6b, price: '🪙 180' },
+    { id: 'burgundy', label: 'Burgundy', emoji: '❤️', color: 0x9b3b4e, price: '🪙 180' },
+    { id: 'dusty_rose', label: 'Dusty Rose', emoji: '🩷', color: 0xe5a9b8, price: '🪙 150' },
+  ],
+  window_view: [
+    { id: 'default_garden', label: 'Default Garden', emoji: '🌳', color: 0x4ade80, price: 'Free' },
+    { id: 'sunset_beach', label: 'Sunset Ocean', emoji: '🌅', color: 0xfb923c, price: '🪙 250' },
+    { id: 'city_night', label: 'City Night', emoji: '🌃', color: 0x38bdf8, price: '💎 20' },
+    { id: 'snowy_alps', label: 'Snowy Alps', emoji: '🏔️', color: 0xe0f2fe, price: '💎 25' },
+    { id: 'starry_nebula', label: 'Starry Nebula', emoji: '🌌', color: 0xa855f7, price: '💎 35' },
+  ],
+  walls_color: [
+    { id: 'default_plaster', label: 'Default Plaster', emoji: '🧱', color: 0xffffff, price: 'Free' },
+    { id: 'soft_sage', label: 'Soft Sage', emoji: '🌿', color: 0xcbd5c0, price: '🪙 120' },
+    { id: 'dusty_lavender', label: 'Lavender', emoji: '💜', color: 0xd8ccea, price: '🪙 150' },
+    { id: 'terracotta', label: 'Terracotta', emoji: '🧡', color: 0xe0b5a4, price: '🪙 150' },
+    { id: 'midnight_slate', label: 'Slate Blue', emoji: '🌑', color: 0x7c859e, price: '🪙 180' },
+    { id: 'warm_sand', label: 'Warm Sand', emoji: '🏖️', color: 0xf2e3ce, price: '🪙 120' },
   ],
   walls: [
-    { id: 'abstract', label: 'Abstract Art', emoji: '🖼️', color: 0xdfd3c3, accent: 0xb6895b },
-    { id: 'neon_art', label: 'Neon Canvas', emoji: '🟣', color: 0x9d50ff, accent: 0x18181b },
-    { id: 'mirror', label: 'Modern Mirror', emoji: '🪞', color: 0xcbd5e1, accent: 0xc79f56 },
+    { id: 'abstract', label: 'Abstract Art', emoji: '🖼️', color: 0xdfd3c3, accent: 0xb6895b, price: '🪙 140' },
+    { id: 'neon_art', label: 'Neon Canvas', emoji: '🟣', color: 0x9d50ff, accent: 0x18181b, price: '💎 15' },
+    { id: 'mirror', label: 'Modern Mirror', emoji: '🪞', color: 0xcbd5e1, accent: 0xc79f56, price: '🪙 200' },
   ],
 };
 
@@ -342,7 +404,12 @@ function classifySlot(slotName: string): {
   if (n.includes('side_table')) return { label: `Side Table ${slotName.slice(-2)}`, category: 'tables', variantGroup: 'tables', emoji: '☕', anchorType: 'floor' };
   if (n.includes('cupboard')) return { label: 'Cupboard', category: 'tables', variantGroup: 'tables', emoji: '🗄️', anchorType: 'floor' };
   if (n.includes('plant')) return { label: `Plant ${slotName.slice(-2)}`, category: 'decor', variantGroup: 'decor', emoji: '🪴', anchorType: 'floor' };
-  if (n.includes('ceiling_light')) return { label: 'Ceiling Light', category: 'lighting', variantGroup: 'lighting', emoji: '✨', anchorType: 'ceiling' };
+  if (n.includes('ceiling_light')) return { label: 'Ceiling Light', category: 'lighting', variantGroup: 'ceiling_light', emoji: '✨', anchorType: 'ceiling' };
+  if (n.includes('fireplace')) return { label: 'Fireplace Fire', category: 'lighting', variantGroup: 'fireplace', emoji: '🔥', anchorType: 'floor' };
+  if (n.includes('table_chairs')) return { label: 'Table Chairs', category: 'seating', variantGroup: 'table_chairs', emoji: '🪑', anchorType: 'floor' };
+  if (n.includes('curtain')) return { label: 'Curtain Color', category: 'walls', variantGroup: 'curtains', emoji: '🪟', anchorType: 'wall' };
+  if (n.includes('window_view')) return { label: 'Window View', category: 'walls', variantGroup: 'window_view', emoji: '🌄', anchorType: 'wall' };
+  if (n.includes('slot_walls')) return { label: 'Wall Color', category: 'walls', variantGroup: 'walls_color', emoji: '🎨', anchorType: 'wall' };
   if (n.includes('lamp')) return { label: `Floor Lamp ${slotName.slice(-2)}`, category: 'lighting', variantGroup: 'lighting', emoji: '💡', anchorType: 'floor' };
   if (n.includes('wall_art')) return { label: `Wall Art ${slotName.slice(-2)}`, category: 'walls', variantGroup: 'walls', emoji: '🖼️', anchorType: 'wall' };
   return { label: slotName.replace(/^SLOT_/, ''), category: 'decor', variantGroup: 'decor', emoji: '📦', anchorType: 'floor' };
@@ -484,7 +551,10 @@ export const HomeRoomView: React.FC = () => {
   const [activeCategory, setActiveCategory] = useState<SlotCategory>('all_options');
   const [slotsMeta, setSlotsMeta] = useState<SlotMeta[]>([]);
   const [selectedSlot, setSelectedSlot] = useState<string | null>(null);
-  const [assignedBySlot, setAssignedBySlot] = useState<Record<string, string>>({});
+  const [assignedBySlot, setAssignedBySlot] = useState<Record<string, string>>(() => ({
+    ...DEFAULT_ASSIGNED_SLOTS,
+  }));
+  const [lightColorId, setLightColorId] = useState<string>('warm_amber');
   const [projectedSlots, setProjectedSlots] = useState<ProjectedSlot[]>([]);
   const [viewIndex, setViewIndex] = useState(0);
 
@@ -525,6 +595,15 @@ export const HomeRoomView: React.FC = () => {
     accentLight: THREE.PointLight;
     downlightMaterials: THREE.MeshStandardMaterial[];
     wallMaterials: THREE.MeshStandardMaterial[];
+    curtainMaterials: THREE.MeshStandardMaterial[];
+    fireMaterials: THREE.MeshStandardMaterial[];
+    fireMeshes: THREE.Mesh[];
+    defaultPendantMeshes: THREE.Object3D[];
+    defaultTableMeshes: THREE.Object3D[];
+    chairFrameMaterials: THREE.MeshStandardMaterial[];
+    chairCushionMaterials: THREE.MeshStandardMaterial[];
+    windowMesh: THREE.Mesh | null;
+    defaultWindowMap: THREE.Texture | null;
     slotMarkersGroup: THREE.Group;
     slotMeshes: THREE.Mesh[];
     placedGroup: THREE.Group;
@@ -622,6 +701,13 @@ export const HomeRoomView: React.FC = () => {
 
     const downlightMaterials: THREE.MeshStandardMaterial[] = [];
     const wallMaterials: THREE.MeshStandardMaterial[] = [];
+    const curtainMaterials: THREE.MeshStandardMaterial[] = [];
+    const fireMaterials: THREE.MeshStandardMaterial[] = [];
+    const fireMeshes: THREE.Mesh[] = [];
+    const defaultPendantMeshes: THREE.Object3D[] = [];
+    const defaultTableMeshes: THREE.Object3D[] = [];
+    const chairFrameMaterials: THREE.MeshStandardMaterial[] = [];
+    const chairCushionMaterials: THREE.MeshStandardMaterial[] = [];
     const slotMarkersGroup = new THREE.Group();
     scene.add(slotMarkersGroup);
     const placedGroup = new THREE.Group();
@@ -644,6 +730,15 @@ export const HomeRoomView: React.FC = () => {
       accentLight,
       downlightMaterials,
       wallMaterials,
+      curtainMaterials,
+      fireMaterials,
+      fireMeshes,
+      defaultPendantMeshes,
+      defaultTableMeshes,
+      chairFrameMaterials,
+      chairCushionMaterials,
+      windowMesh: null,
+      defaultWindowMap: null,
       slotMarkersGroup,
       slotMeshes,
       placedGroup,
@@ -759,32 +854,112 @@ export const HomeRoomView: React.FC = () => {
           if ((child as THREE.Mesh).isMesh) {
             const mesh = child as THREE.Mesh;
             const nameLower = mesh.name.toLowerCase();
-            if (nameLower.startsWith('wall_') && mesh.material) {
-              const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+            const mats = mesh.material ? (Array.isArray(mesh.material) ? mesh.material : [mesh.material]) : [];
+            if (nameLower.startsWith('wall_')) {
               mats.forEach((m) => {
                 if (m instanceof THREE.MeshStandardMaterial && !wallMaterials.includes(m)) {
                   wallMaterials.push(m);
                 }
               });
             }
+            if (nameLower.startsWith('curtain_')) {
+              mats.forEach((m) => {
+                if (m instanceof THREE.MeshStandardMaterial && !curtainMaterials.includes(m)) {
+                  curtainMaterials.push(m);
+                }
+              });
+            }
+            if (nameLower.includes('fireplace_flame')) {
+              fireMeshes.push(mesh);
+              mats.forEach((m) => {
+                if (m instanceof THREE.MeshStandardMaterial && !fireMaterials.includes(m)) {
+                  fireMaterials.push(m);
+                }
+              });
+            }
+            if (nameLower.startsWith('ceiling_pendant_')) {
+              defaultPendantMeshes.push(mesh);
+            }
+            if (nameLower.startsWith('center_table_')) {
+              defaultTableMeshes.push(mesh);
+            }
+            if (nameLower === 'window_view' && sceneRefs.current) {
+              sceneRefs.current.windowMesh = mesh;
+              const firstMat = mats[0];
+              if (firstMat instanceof THREE.MeshStandardMaterial) {
+                sceneRefs.current.defaultWindowMap = firstMat.map ?? null;
+              }
+            }
             const isLightFixture =
               nameLower.includes('downlight') ||
               nameLower.includes('coveled') ||
               nameLower.includes('pendant_bulb');
 
-            if (isLightFixture && mesh.material) {
-              const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+            if (isLightFixture) {
               mats.forEach((m) => {
                 if (m instanceof THREE.MeshStandardMaterial) {
                   m.emissive = new THREE.Color(initial.emissiveColor);
                   m.emissiveIntensity = initial.emissiveIntensity;
                   m.needsUpdate = true;
-                  downlightMaterials.push(m);
+                  if (!downlightMaterials.includes(m)) {
+                    downlightMaterials.push(m);
+                  }
                 }
               });
             }
           }
         });
+
+        // Add synthetic slots for built-in changeable room features
+        const addSyntheticSlot = (
+          slotName: string,
+          targetObjName: string | null,
+          fallbackPos: THREE.Vector3,
+          fallbackQuat: THREE.Quaternion = new THREE.Quaternion()
+        ) => {
+          const obj = targetObjName ? room.getObjectByName(targetObjName) : null;
+          const pos = obj ? new THREE.Box3().setFromObject(obj).getCenter(new THREE.Vector3()) : fallbackPos.clone();
+          const info = classifySlot(slotName);
+          collectedSlots.push({
+            name: slotName,
+            label: info.label,
+            category: info.category,
+            variantGroup: info.variantGroup,
+            emoji: info.emoji,
+            worldPos: pos.clone(),
+            worldQuat: fallbackQuat.clone(),
+            anchorType: info.anchorType,
+          });
+          const marker = new THREE.Mesh(ringGeo, ringMat.clone());
+          marker.position.copy(pos);
+          if (info.anchorType === 'floor') {
+            marker.position.y = matTopY + 0.025;
+            marker.rotation.x = -Math.PI / 2;
+          } else if (info.anchorType === 'ceiling') {
+            marker.position.y -= 0.03;
+            marker.rotation.x = Math.PI / 2;
+          } else {
+            marker.quaternion.copy(fallbackQuat);
+          }
+          marker.userData.slotName = slotName;
+          slotMarkersGroup.add(marker);
+          slotMeshes.push(marker);
+        };
+
+        addSyntheticSlot('SLOT_curtains', 'Curtain_Left', new THREE.Vector3(center.x - 1.2, matTopY + 1.5, center.z - 2.0));
+        addSyntheticSlot('SLOT_fireplace', 'Fireplace_Flame', new THREE.Vector3(center.x + 2.0, matTopY + 0.5, center.z));
+        addSyntheticSlot('SLOT_window_view', 'Window_View', new THREE.Vector3(center.x, matTopY + 1.5, center.z - 2.2));
+        addSyntheticSlot(
+          'SLOT_walls',
+          null,
+          new THREE.Vector3(box.min.x + 0.08, matTopY + 1.45, center.z),
+          new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.PI / 2, 0))
+        );
+        addSyntheticSlot(
+          'SLOT_table_chairs',
+          null,
+          new THREE.Vector3(tableCenter.x + tableHalfExtents.x + 0.58, matTopY, tableCenter.z)
+        );
 
         setSlotsMeta(collectedSlots);
 
@@ -827,6 +1002,21 @@ export const HomeRoomView: React.FC = () => {
               chair.name = `Table_Chair_0${idx + 1}`;
               chair.position.set(tableCenter.x + spot.dx, matTopY, tableCenter.z + spot.dz);
               chair.rotation.y = spot.rotY;
+              chair.traverse((c) => {
+                if ((c as THREE.Mesh).isMesh) {
+                  const cm = c as THREE.Mesh;
+                  const cMats = Array.isArray(cm.material) ? cm.material : [cm.material];
+                  cMats.forEach((m) => {
+                    if (m instanceof THREE.MeshStandardMaterial) {
+                      if (cm.name.toLowerCase().includes('cushion')) {
+                        if (!chairCushionMaterials.includes(m)) chairCushionMaterials.push(m);
+                      } else if (!chairFrameMaterials.includes(m)) {
+                        chairFrameMaterials.push(m);
+                      }
+                    }
+                  });
+                }
+              });
               scene.add(chair);
             });
 
@@ -1105,15 +1295,161 @@ export const HomeRoomView: React.FC = () => {
     });
   }, [showSlotRings, showDressModal, selectedSlot, activeCategory, slotsMeta]);
 
+  const createWindowViewTexture = (viewId: string): THREE.CanvasTexture => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 512;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      const grad = ctx.createLinearGradient(0, 0, 0, 512);
+      if (viewId === 'sunset_beach') {
+        grad.addColorStop(0, '#3b1d60');
+        grad.addColorStop(0.55, '#fb7185');
+        grad.addColorStop(0.72, '#fbbf24');
+        grad.addColorStop(0.73, '#0284c7');
+        grad.addColorStop(1, '#0f172a');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, 512, 512);
+        ctx.fillStyle = '#fde047';
+        ctx.beginPath();
+        ctx.arc(256, 330, 52, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (viewId === 'city_night') {
+        grad.addColorStop(0, '#090d1f');
+        grad.addColorStop(0.7, '#1e1b4b');
+        grad.addColorStop(1, '#0f172a');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, 512, 512);
+        for (let i = 0; i < 14; i++) {
+          const bw = 28 + ((i * 19) % 30);
+          const bh = 120 + ((i * 47) % 190);
+          const bx = i * 38;
+          ctx.fillStyle = '#0f172a';
+          ctx.fillRect(bx, 512 - bh, bw, bh);
+          ctx.fillStyle = i % 2 === 0 ? '#38bdf8' : '#f472b6';
+          for (let wy = 512 - bh + 14; wy < 490; wy += 22) {
+            ctx.fillRect(bx + 6, wy, 6, 8);
+            ctx.fillRect(bx + bw - 12, wy, 6, 8);
+          }
+        }
+      } else if (viewId === 'snowy_alps') {
+        grad.addColorStop(0, '#38bdf8');
+        grad.addColorStop(0.65, '#bae6fd');
+        grad.addColorStop(1, '#f8fafc');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, 512, 512);
+        ctx.fillStyle = '#e2e8f0';
+        ctx.beginPath();
+        ctx.moveTo(0, 420);
+        ctx.lineTo(140, 210);
+        ctx.lineTo(280, 390);
+        ctx.lineTo(400, 180);
+        ctx.lineTo(512, 400);
+        ctx.lineTo(512, 512);
+        ctx.lineTo(0, 512);
+        ctx.closePath();
+        ctx.fill();
+      } else {
+        grad.addColorStop(0, '#090314');
+        grad.addColorStop(0.5, '#3b0764');
+        grad.addColorStop(1, '#0f172a');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, 512, 512);
+        ctx.fillStyle = '#ffffff';
+        for (let s = 0; s < 90; s++) {
+          const sx = (s * 73) % 512;
+          const sy = (s * 137) % 512;
+          ctx.fillRect(sx, sy, (s % 3) + 1, (s % 3) + 1);
+        }
+      }
+    }
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.flipY = false;
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  };
+
   useEffect(() => {
     const refs = sceneRefs.current;
     if (!refs) return;
     while (refs.placedGroup.children.length > 0) {
       refs.placedGroup.remove(refs.placedGroup.children[0]);
     }
+
+    // Apply light color
+    const lc = LIGHT_COLOR_OPTIONS.find((l) => l.id === lightColorId) ?? LIGHT_COLOR_OPTIONS[0];
+    refs.ceilingLight.color.setHex(lc.color);
+    refs.accentLight.color.setHex(lc.color);
+    refs.downlightMaterials.forEach((m) => {
+      m.emissive.setHex(lc.color);
+      m.needsUpdate = true;
+    });
+
+    // Apply built-in feature customizations
+    const wallVar = SLOT_VARIANTS.walls_color.find((v) => v.id === assignedBySlot.SLOT_walls);
+    if (wallVar) {
+      refs.wallMaterials.forEach((m) => m.color.setHex(wallVar.color));
+    }
+
+    const curtainVar = SLOT_VARIANTS.curtains.find((v) => v.id === assignedBySlot.SLOT_curtains);
+    if (curtainVar) {
+      refs.curtainMaterials.forEach((m) => m.color.setHex(curtainVar.color));
+    }
+
+    const fireId = assignedBySlot.SLOT_fireplace || 'default_fire';
+    const fireVar = SLOT_VARIANTS.fireplace.find((v) => v.id === fireId);
+    refs.fireMeshes.forEach((m) => {
+      m.visible = fireId !== 'off';
+    });
+    if (fireVar && fireId !== 'off') {
+      refs.fireMaterials.forEach((m) => {
+        m.color.setHex(fireVar.color);
+        m.emissive.setHex(fireVar.accent ?? fireVar.color);
+        m.needsUpdate = true;
+      });
+    }
+
+    const chairVar = SLOT_VARIANTS.table_chairs.find((v) => v.id === assignedBySlot.SLOT_table_chairs);
+    if (chairVar) {
+      refs.chairFrameMaterials.forEach((m) => m.color.setHex(chairVar.color));
+      if (chairVar.accent !== undefined) {
+        refs.chairCushionMaterials.forEach((m) => m.color.setHex(chairVar.accent!));
+      }
+    }
+
+    const viewId = assignedBySlot.SLOT_window_view || 'default_garden';
+    if (refs.windowMesh) {
+      const wMat = Array.isArray(refs.windowMesh.material) ? refs.windowMesh.material[0] : refs.windowMesh.material;
+      if (wMat instanceof THREE.MeshStandardMaterial) {
+        wMat.map = viewId === 'default_garden' ? refs.defaultWindowMap : createWindowViewTexture(viewId);
+        wMat.needsUpdate = true;
+      }
+    }
+
+    // Show/hide default built-in pendant & card table when replaced
+    const pendantId = assignedBySlot.SLOT_ceiling_light_01;
+    refs.defaultPendantMeshes.forEach((o) => {
+      o.visible = pendantId === 'default_pendant';
+    });
+    const tableId = assignedBySlot.SLOT_center_desk_01;
+    refs.defaultTableMeshes.forEach((o) => {
+      o.visible = tableId === 'default_oak';
+    });
+
+    const STRUCTURAL_ONLY = new Set([
+      'SLOT_curtains',
+      'SLOT_fireplace',
+      'SLOT_window_view',
+      'SLOT_walls',
+      'SLOT_table_chairs',
+    ]);
+
     slotsMeta.forEach((slot) => {
+      if (STRUCTURAL_ONLY.has(slot.name)) return;
       const variantId = assignedBySlot[slot.name];
       if (!variantId) return;
+      if (slot.name === 'SLOT_ceiling_light_01' && variantId === 'default_pendant') return;
+      if (slot.name === 'SLOT_center_desk_01' && variantId === 'default_oak') return;
       const variants = SLOT_VARIANTS[slot.variantGroup] || [];
       const variant = variants.find((v) => v.id === variantId) || variants[0];
       if (!variant) return;
@@ -1122,7 +1458,7 @@ export const HomeRoomView: React.FC = () => {
       mesh.quaternion.copy(slot.worldQuat);
       refs.placedGroup.add(mesh);
     });
-  }, [assignedBySlot, slotsMeta]);
+  }, [assignedBySlot, lightColorId, slotsMeta]);
 
   // Smoothly pan camera to look right at the clicked slot
   const panCameraToSlot = (slot: SlotMeta) => {
@@ -1536,12 +1872,12 @@ export const HomeRoomView: React.FC = () => {
                     selectedSlot === p.name
                       ? 'bg-gradient-to-br from-[#38E1FF] to-[#EC4899] border-white scale-110'
                       : isAssigned
-                        ? 'bg-emerald-500/90 border-white/85'
+                        ? 'bg-gradient-to-br from-[#F59E0B] to-[#EC4899] border-white/85'
                         : 'bg-gradient-to-br from-[#7C3AED] to-[#38E1FF] border-white/75'
                   }`}
                 >
                   {isAssigned ? (
-                    <Check className="w-3.5 h-3.5 text-white" />
+                    <RefreshCw className="w-3.5 h-3.5 text-white" />
                   ) : (
                     <Plus className="w-3.5 h-3.5 text-white" />
                   )}
@@ -1741,12 +2077,14 @@ export const HomeRoomView: React.FC = () => {
                   >
                     <RefreshCw className="w-3 h-3" /> Change
                   </button>
-                  <button
-                    onClick={() => handleClearSlot(selectedSlotMeta)}
-                    className="px-2.5 py-1 rounded-full bg-rose-500/80 text-white text-[10px] font-extrabold flex items-center gap-1"
-                  >
-                    <Trash2 className="w-3 h-3" /> Remove
-                  </button>
+                  {!(selectedSlotMeta.name in DEFAULT_ASSIGNED_SLOTS) && (
+                    <button
+                      onClick={() => handleClearSlot(selectedSlotMeta)}
+                      className="px-2.5 py-1 rounded-full bg-rose-500/80 text-white text-[10px] font-extrabold flex items-center gap-1"
+                    >
+                      <Trash2 className="w-3 h-3" /> Remove
+                    </button>
+                  )}
                 </>
               )}
               <button
@@ -1758,7 +2096,7 @@ export const HomeRoomView: React.FC = () => {
             </div>
           </div>
 
-          {/* Variant Selector Pills (works for EVERY slot type!) */}
+          {/* Variant Selector Pills (with Paid / Free tags) */}
           <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
             {selectedVariants.map((variant) => {
               const active = selectedAssignedId === variant.id;
@@ -1766,7 +2104,7 @@ export const HomeRoomView: React.FC = () => {
                 <button
                   key={variant.id}
                   onClick={() => handleAssignVariant(selectedSlotMeta, variant.id)}
-                  className={`px-2.5 py-1 rounded-xl text-[10px] font-bold flex items-center gap-1 whitespace-nowrap border transition-all ${
+                  className={`px-2.5 py-1 rounded-xl text-[10px] font-bold flex items-center gap-1.5 whitespace-nowrap border transition-all ${
                     active
                       ? 'bg-gradient-to-r from-[#38E1FF] to-[#9D50FF] text-white border-white/50'
                       : 'bg-white/10 text-purple-100 border-white/15 hover:bg-white/15'
@@ -1774,10 +2112,50 @@ export const HomeRoomView: React.FC = () => {
                 >
                   <span>{variant.emoji}</span>
                   <span>{variant.label}</span>
+                  {variant.price && (
+                    <span className="px-1.5 py-0.5 rounded-full bg-black/30 text-[8.5px] font-extrabold text-amber-300">
+                      {variant.price}
+                    </span>
+                  )}
                 </button>
               );
             })}
           </div>
+
+          {/* Light Color Selector when Ceiling Light is selected */}
+          {selectedSlotMeta.name === 'SLOT_ceiling_light_01' && (
+            <div className="pt-1 border-t border-white/10">
+              <p className="text-[9.5px] font-bold uppercase text-purple-200/75 mb-1.5">Light Color</p>
+              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                {LIGHT_COLOR_OPTIONS.map((lc) => {
+                  const active = lightColorId === lc.id;
+                  return (
+                    <button
+                      key={lc.id}
+                      onClick={() => {
+                        setLightColorId(lc.id);
+                        showToast(`Light Color: ${lc.label}`);
+                      }}
+                      className={`px-2 py-1 rounded-xl text-[10px] font-bold flex items-center gap-1.5 whitespace-nowrap border transition-all ${
+                        active
+                          ? 'bg-gradient-to-r from-[#38E1FF] to-[#9D50FF] text-white border-white/50'
+                          : 'bg-white/10 text-purple-100 border-white/15 hover:bg-white/15'
+                      }`}
+                    >
+                      <span
+                        className="w-3 h-3 rounded-full border border-white/40"
+                        style={{ backgroundColor: `#${lc.color.toString(16).padStart(6, '0')}` }}
+                      />
+                      <span>{lc.label}</span>
+                      <span className="px-1.5 py-0.5 rounded-full bg-black/30 text-[8.5px] font-extrabold text-amber-300">
+                        {lc.price}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
       )}
 
