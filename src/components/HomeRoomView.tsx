@@ -98,6 +98,8 @@ const LIGHT_PRESETS: Record<LightPresetId, LightPreset> = {
   },
 };
 
+const TABLE_KNEE_CLEARANCE = 0.50;
+
 interface SlotVariant {
   id: string;
   label: string;
@@ -992,9 +994,8 @@ export const HomeRoomView: React.FC = () => {
             sceneRefs.current.roomBounds.chairMetrics = chairMetrics;
 
             // Clearance between table edge and chair front edge so knees & feet never clip table
-            const KNEE_CLEARANCE_FROM_TABLE = 0.36;
-            const distZ = tableHalfExtents.z + chairMetrics.frontDepth + KNEE_CLEARANCE_FROM_TABLE;
-            const distX = tableHalfExtents.x + chairMetrics.frontDepth + KNEE_CLEARANCE_FROM_TABLE;
+            const distZ = tableHalfExtents.z + chairMetrics.frontDepth + TABLE_KNEE_CLEARANCE;
+            const distX = tableHalfExtents.x + chairMetrics.frontDepth + TABLE_KNEE_CLEARANCE;
 
             const chairSpots: { dx: number; dz: number; rotY: number }[] = [
               { dx: 0, dz: -distZ, rotY: 0 },
@@ -1463,6 +1464,7 @@ export const HomeRoomView: React.FC = () => {
       const mesh = createVariantMesh(slot, variant);
       mesh.position.copy(slot.worldPos);
       mesh.quaternion.copy(slot.worldQuat);
+      mesh.userData.isTableSlot = slot.name === 'SLOT_center_desk_01' || slot.name === 'SLOT_multi_table_01';
       refs.placedGroup.add(mesh);
       placedBySlot[slot.name] = mesh;
     });
@@ -1480,9 +1482,8 @@ export const HomeRoomView: React.FC = () => {
         b.tableHalfExtents = { ...b.defaultTableHalfExtents };
       }
 
-      const KNEE_CLEARANCE_FROM_TABLE = 0.36;
-      const distX = b.tableHalfExtents.x + b.chairMetrics.frontDepth + KNEE_CLEARANCE_FROM_TABLE;
-      const distZ = b.tableHalfExtents.z + b.chairMetrics.frontDepth + KNEE_CLEARANCE_FROM_TABLE;
+      const distX = b.tableHalfExtents.x + b.chairMetrics.frontDepth + TABLE_KNEE_CLEARANCE;
+      const distZ = b.tableHalfExtents.z + b.chairMetrics.frontDepth + TABLE_KNEE_CLEARANCE;
       const offsets = [
         { dx: 0, dz: -distZ, rotY: 0 },
         { dx: distX, dz: 0, rotY: -Math.PI / 2 },
@@ -1510,6 +1511,22 @@ export const HomeRoomView: React.FC = () => {
       }
     }
   }, [assignedBySlot, lightColorId, slotsMeta, activeExtAnim]);
+
+  // Hide the center table temporarily while inspecting Shoes in Edit Outfits
+  useEffect(() => {
+    const refs = sceneRefs.current;
+    if (!refs) return;
+    const hideTableForShoes = showDressModal && charEditorTab === 'outfits' && activeOutfitSlot === 'shoes';
+    const isDefaultTable = assignedBySlot.SLOT_center_desk_01 === 'default_oak';
+    refs.defaultTableMeshes.forEach((o) => {
+      o.visible = !hideTableForShoes && isDefaultTable;
+    });
+    refs.placedGroup.children.forEach((child) => {
+      if (child.userData.isTableSlot) {
+        child.visible = !hideTableForShoes;
+      }
+    });
+  }, [showDressModal, charEditorTab, activeOutfitSlot, assignedBySlot]);
 
   // Smoothly pan camera to look right at the clicked slot (except Window View -> keep default room view)
   const panCameraToSlot = (slot: SlotMeta) => {
@@ -1637,7 +1654,7 @@ export const HomeRoomView: React.FC = () => {
       full: { y: 1.18, z: 1.95, pitch: -0.06 },
       shirt: { y: 1.24, z: 1.25, pitch: -0.06 },
       pant: { y: 0.82, z: 1.28, pitch: -0.14 },
-      shoes: { y: 0.38, z: 1.15, pitch: -0.22 },
+      shoes: { y: 0.44, z: 1.35, pitch: -0.22 },
     };
     const t = targets[part];
     refs.camState.targetPos = new THREE.Vector3(ap.x, ap.y + t.y, ap.z + t.z);
@@ -1780,16 +1797,15 @@ export const HomeRoomView: React.FC = () => {
     bounds: NonNullable<NonNullable<typeof sceneRefs.current>['roomBounds']>,
     animId: 'none' | ExternalAnimId
   ) => {
-    const KNEE_CLEARANCE_FROM_TABLE = 0.36;
     const SEAT_FORWARD_OFFSET = 0.09; // Keeps back clear of backrest while centered on cushion
-    const STAND_FRONT_CLEARANCE = 0.14;
-    const chairZ = bounds.tableCenter.z - (bounds.tableHalfExtents.z + bounds.chairMetrics.frontDepth + KNEE_CLEARANCE_FROM_TABLE);
+    const STAND_FRONT_CLEARANCE = 0.16;
+    const chairZ = bounds.tableCenter.z - (bounds.tableHalfExtents.z + bounds.chairMetrics.frontDepth + TABLE_KNEE_CLEARANCE);
     if (animId === 'SittingLaughing' || animId === 'BreathingSittingLaughing') {
       return chairZ + bounds.chairMetrics.centerZ + SEAT_FORWARD_OFFSET;
     }
     return Math.min(
       chairZ + bounds.chairMetrics.frontDepth + STAND_FRONT_CLEARANCE,
-      bounds.tableCenter.z - bounds.tableHalfExtents.z - 0.22
+      bounds.tableCenter.z - bounds.tableHalfExtents.z - 0.28
     );
   };
 
