@@ -475,6 +475,7 @@ function createVariantMesh(slot: SlotMeta, variant: SlotVariant): THREE.Group {
 export const HomeRoomView: React.FC = () => {
   const { setScreen, showToast } = useGameStore();
   const mountRef = useRef<HTMLDivElement>(null);
+  const charLoadSeqRef = useRef(0);
 
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -1189,6 +1190,7 @@ export const HomeRoomView: React.FC = () => {
     const refs = sceneRefs.current;
     if (!refs || !refs.roomBounds) return;
     const { center, matTopY } = refs.roomBounds;
+    const loadId = ++charLoadSeqRef.current;
 
     if (refs.alexGroup) {
       refs.scene.remove(refs.alexGroup);
@@ -1205,7 +1207,11 @@ export const HomeRoomView: React.FC = () => {
     loader.load(
       `${baseUrl}3D/characters/${charId}.glb?v=8`,
       (charGltf) => {
-        if (!sceneRefs.current) return;
+        if (!sceneRefs.current || loadId !== charLoadSeqRef.current) return;
+        if (sceneRefs.current.alexGroup) {
+          sceneRefs.current.scene.remove(sceneRefs.current.alexGroup);
+          sceneRefs.current.alexMixer?.stopAllAction();
+        }
         const charModel = charGltf.scene;
         charModel.position.set(center.x, matTopY, center.z - 1.15);
         charModel.rotation.y = 0;
@@ -1259,7 +1265,7 @@ export const HomeRoomView: React.FC = () => {
         if (activeAnimToPlay !== 'none') {
           const animFile = EXTERNAL_ANIMS[activeAnimToPlay].file;
           loader.load(`${baseUrl}${animFile}`, (animGltf) => {
-            if (!sceneRefs.current?.alexMixer || !sceneRefs.current.alexGroup || animGltf.animations.length === 0) return;
+            if (loadId !== charLoadSeqRef.current || !sceneRefs.current?.alexMixer || !sceneRefs.current.alexGroup || animGltf.animations.length === 0) return;
             playGroundedExternalAnimation(
               activeAnimToPlay,
               sceneRefs.current.alexGroup,
