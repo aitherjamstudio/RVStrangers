@@ -541,6 +541,8 @@ export const HomeRoomView: React.FC = () => {
       max: THREE.Vector3;
       matTopY: number;
       tableCenter: THREE.Vector3;
+      tableHalfExtents: { x: number; z: number };
+      chairMetrics: { frontDepth: number; backDepth: number; centerZ: number };
     } | null;
     camState: {
       yaw: number;
@@ -686,10 +688,15 @@ export const HomeRoomView: React.FC = () => {
           ? new THREE.Box3().setFromObject(centerMatObj).max.y
           : box.min.y + 0.174;
 
-        const tableObj = room.getObjectByName('SLOT_center_desk_01') || room.getObjectByName('Center_Table_Top');
-        const tableCenter = tableObj
-          ? new THREE.Box3().setFromObject(tableObj).getCenter(new THREE.Vector3())
+        const tableTopObj = room.getObjectByName('Center_Table_Top');
+        const tableSlotObj = room.getObjectByName('SLOT_center_desk_01') || tableTopObj;
+        const tableTopBox = tableTopObj ? new THREE.Box3().setFromObject(tableTopObj) : null;
+        const tableTopSize = tableTopBox ? tableTopBox.getSize(new THREE.Vector3()) : new THREE.Vector3(1.44, 0.05, 1.44);
+        const tableCenter = tableSlotObj
+          ? new THREE.Box3().setFromObject(tableSlotObj).getCenter(new THREE.Vector3())
           : new THREE.Vector3(center.x, matTopY, center.z);
+        const tableHalfExtents = { x: tableTopSize.x / 2, z: tableTopSize.z / 2 };
+        const defaultChairMetrics = { frontDepth: 0.22, backDepth: 0.22, centerZ: 0 };
 
         if (sceneRefs.current) {
           sceneRefs.current.roomBounds = {
@@ -699,6 +706,8 @@ export const HomeRoomView: React.FC = () => {
             max: box.max.clone(),
             matTopY,
             tableCenter: tableCenter.clone(),
+            tableHalfExtents,
+            chairMetrics: defaultChairMetrics,
           };
         }
 
@@ -789,17 +798,29 @@ export const HomeRoomView: React.FC = () => {
 
         setIsLoading(false);
 
-        // Place 4 chairs equally around the center table on top of the mat
+        // Place 4 chairs equally around the center table using dynamic table + chair bounds
         loader.load(
           `${baseUrl}3D/models/chair.glb?v=1`,
           (chairGltf) => {
-            if (isDisposed) return;
-            const chairRadius = 1.22;
+            if (isDisposed || !sceneRefs.current?.roomBounds) return;
+            const chairBox = new THREE.Box3().setFromObject(chairGltf.scene);
+            const chairMetrics = {
+              frontDepth: Math.max(0.15, chairBox.max.z),
+              backDepth: Math.max(0.15, -chairBox.min.z),
+              centerZ: (chairBox.min.z + chairBox.max.z) / 2,
+            };
+            sceneRefs.current.roomBounds.chairMetrics = chairMetrics;
+
+            // Clearance between table edge and chair front edge so knees & feet never clip table
+            const KNEE_CLEARANCE_FROM_TABLE = 0.36;
+            const distZ = tableHalfExtents.z + chairMetrics.frontDepth + KNEE_CLEARANCE_FROM_TABLE;
+            const distX = tableHalfExtents.x + chairMetrics.frontDepth + KNEE_CLEARANCE_FROM_TABLE;
+
             const chairSpots: { dx: number; dz: number; rotY: number }[] = [
-              { dx: 0, dz: -chairRadius, rotY: 0 },
-              { dx: chairRadius, dz: 0, rotY: -Math.PI / 2 },
-              { dx: 0, dz: chairRadius, rotY: Math.PI },
-              { dx: -chairRadius, dz: 0, rotY: Math.PI / 2 },
+              { dx: 0, dz: -distZ, rotY: 0 },
+              { dx: distX, dz: 0, rotY: -Math.PI / 2 },
+              { dx: 0, dz: distZ, rotY: Math.PI },
+              { dx: -distX, dz: 0, rotY: Math.PI / 2 },
             ];
             chairSpots.forEach((spot, idx) => {
               const chair = chairGltf.scene.clone(true);
@@ -808,6 +829,10 @@ export const HomeRoomView: React.FC = () => {
               chair.rotation.y = spot.rotY;
               scene.add(chair);
             });
+
+            if (sceneRefs.current.alexGroup) {
+              sceneRefs.current.alexGroup.position.z = getCharacterZForAnim(sceneRefs.current.roomBounds, activeExtAnim);
+            }
           },
           undefined,
           (e) => console.warn('Could not load chair.glb:', e)
@@ -819,7 +844,10 @@ export const HomeRoomView: React.FC = () => {
           (charGltf) => {
             if (isDisposed || !sceneRefs.current) return;
             const charModel = charGltf.scene;
-            charModel.position.set(tableCenter.x, matTopY, tableCenter.z - 0.92);
+            const initZ = sceneRefs.current.roomBounds
+              ? getCharacterZForAnim(sceneRefs.current.roomBounds, 'BreathingIdle')
+              : tableCenter.z - 1.05;
+            charModel.position.set(tableCenter.x, matTopY, initZ);
             charModel.rotation.y = 0;
             scene.add(charModel);
 
@@ -1244,13 +1272,13 @@ export const HomeRoomView: React.FC = () => {
     loader.load(
       `${baseUrl}3D/characters/${charId}.glb?v=8`,
       (charGltf) => {
-        if (!sceneRefs.current || loadId !== charLoadSeqRef.current) return;
+        if (!sceneRefs.current?.roomBounds || loadId !== charLoadSeqRef.current) return;
         if (sceneRefs.current.alexGroup) {
           sceneRefs.current.scene.remove(sceneRefs.current.alexGroup);
           sceneRefs.current.alexMixer?.stopAllAction();
         }
         const charModel = charGltf.scene;
-        charModel.position.set(tableCenter.x, matTopY, getCharacterZForAnim(tableCenter.z, activeAnimToPlay));
+        charModel.position.set(tableCenter.x, matTopY, getCharacterZForAnim(sceneRefs.current.roomBounds, activeAnimToPlay));
         charModel.rotation.y = 0;
         sceneRefs.current.scene.add(charModel);
 
@@ -1354,10 +1382,22 @@ export const HomeRoomView: React.FC = () => {
     charModel.userData.restHipsY = hipsH;
   };
 
-  const getCharacterZForAnim = (tableCenterZ: number, animId: 'none' | ExternalAnimId) =>
-    animId === 'SittingLaughing' || animId === 'BreathingSittingLaughing'
-      ? tableCenterZ - 1.16
-      : tableCenterZ - 0.92;
+  const getCharacterZForAnim = (
+    bounds: NonNullable<NonNullable<typeof sceneRefs.current>['roomBounds']>,
+    animId: 'none' | ExternalAnimId
+  ) => {
+    const KNEE_CLEARANCE_FROM_TABLE = 0.36;
+    const SEAT_FORWARD_OFFSET = 0.09; // Keeps back clear of backrest while centered on cushion
+    const STAND_FRONT_CLEARANCE = 0.14;
+    const chairZ = bounds.tableCenter.z - (bounds.tableHalfExtents.z + bounds.chairMetrics.frontDepth + KNEE_CLEARANCE_FROM_TABLE);
+    if (animId === 'SittingLaughing' || animId === 'BreathingSittingLaughing') {
+      return chairZ + bounds.chairMetrics.centerZ + SEAT_FORWARD_OFFSET;
+    }
+    return Math.min(
+      chairZ + bounds.chairMetrics.frontDepth + STAND_FRONT_CLEARANCE,
+      bounds.tableCenter.z - bounds.tableHalfExtents.z - 0.22
+    );
+  };
 
   const playGroundedExternalAnimation = (
     animId: ExternalAnimId,
@@ -1388,9 +1428,10 @@ export const HomeRoomView: React.FC = () => {
     const action = mixer.clipAction(clip);
     action.setLoop(THREE.LoopRepeat, Infinity);
     actions[animId] = action;
-    const tableCenterZ = sceneRefs.current?.roomBounds?.tableCenter.z ?? -0.15;
     charModel.position.y = matTopY;
-    charModel.position.z = getCharacterZForAnim(tableCenterZ, animId);
+    if (sceneRefs.current?.roomBounds) {
+      charModel.position.z = getCharacterZForAnim(sceneRefs.current.roomBounds, animId);
+    }
     action.reset().play();
     mixer.update(0);
     snapCharacterToMat(charModel, matTopY);
@@ -1399,13 +1440,13 @@ export const HomeRoomView: React.FC = () => {
   const handleToggleExtAnim = (animId: ExternalAnimId) => {
     const refs = sceneRefs.current;
     if (!refs || !refs.alexMixer || !refs.alexGroup || !refs.roomBounds) return;
-    const { matTopY, tableCenter } = refs.roomBounds;
+    const { matTopY } = refs.roomBounds;
     const { toast: label, file: animFile } = EXTERNAL_ANIMS[animId];
 
     if (activeExtAnim === animId) {
       refs.alexMixer.stopAllAction();
       refs.alexGroup.position.y = matTopY;
-      refs.alexGroup.position.z = getCharacterZForAnim(tableCenter.z, 'none');
+      refs.alexGroup.position.z = getCharacterZForAnim(refs.roomBounds, 'none');
       setActiveExtAnim('none');
       showToast('T-Pose');
       return;
@@ -1416,7 +1457,7 @@ export const HomeRoomView: React.FC = () => {
       cacheCharacterRestOffsets(refs.alexGroup);
       refs.alexMixer.stopAllAction();
       refs.alexGroup.position.y = matTopY;
-      refs.alexGroup.position.z = getCharacterZForAnim(tableCenter.z, animId);
+      refs.alexGroup.position.z = getCharacterZForAnim(refs.roomBounds, animId);
       existing.reset().play();
       refs.alexMixer.update(0);
       snapCharacterToMat(refs.alexGroup, matTopY);
