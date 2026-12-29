@@ -2162,7 +2162,15 @@ export const HomeRoomView: React.FC = () => {
                 </>
               )}
               <button
-                onClick={() => setSelectedSlot(null)}
+                onClick={() => {
+                  setSelectedSlot(null);
+                  const refs = sceneRefs.current;
+                  if (refs) {
+                    refs.camState.targetPos = refs.defaultCamPos.clone();
+                    refs.camState.targetYaw = refs.defaultYaw;
+                    refs.camState.targetPitch = refs.defaultPitch;
+                  }
+                }}
                 className="text-purple-200/70 hover:text-white p-0.5"
               >
                 <X className="w-3.5 h-3.5" />
