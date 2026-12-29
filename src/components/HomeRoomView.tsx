@@ -602,6 +602,7 @@ export const HomeRoomView: React.FC = () => {
     defaultTableMeshes: THREE.Object3D[];
     chairFrameMaterials: THREE.MeshStandardMaterial[];
     chairCushionMaterials: THREE.MeshStandardMaterial[];
+    tableChairs: THREE.Object3D[];
     windowMesh: THREE.Mesh | null;
     defaultWindowMap: THREE.Texture | null;
     slotMarkersGroup: THREE.Group;
@@ -621,6 +622,7 @@ export const HomeRoomView: React.FC = () => {
       matTopY: number;
       tableCenter: THREE.Vector3;
       tableHalfExtents: { x: number; z: number };
+      defaultTableHalfExtents: { x: number; z: number };
       chairMetrics: { frontDepth: number; backDepth: number; centerZ: number };
     } | null;
     camState: {
@@ -708,6 +710,7 @@ export const HomeRoomView: React.FC = () => {
     const defaultTableMeshes: THREE.Object3D[] = [];
     const chairFrameMaterials: THREE.MeshStandardMaterial[] = [];
     const chairCushionMaterials: THREE.MeshStandardMaterial[] = [];
+    const tableChairs: THREE.Object3D[] = [];
     const slotMarkersGroup = new THREE.Group();
     scene.add(slotMarkersGroup);
     const placedGroup = new THREE.Group();
@@ -737,6 +740,7 @@ export const HomeRoomView: React.FC = () => {
       defaultTableMeshes,
       chairFrameMaterials,
       chairCushionMaterials,
+      tableChairs,
       windowMesh: null,
       defaultWindowMap: null,
       slotMarkersGroup,
@@ -802,6 +806,7 @@ export const HomeRoomView: React.FC = () => {
             matTopY,
             tableCenter: tableCenter.clone(),
             tableHalfExtents,
+            defaultTableHalfExtents: { ...tableHalfExtents },
             chairMetrics: defaultChairMetrics,
           };
         }
@@ -952,8 +957,8 @@ export const HomeRoomView: React.FC = () => {
         addSyntheticSlot(
           'SLOT_walls',
           null,
-          new THREE.Vector3(box.min.x + 0.08, matTopY + 1.45, center.z),
-          new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.PI / 2, 0))
+          new THREE.Vector3(box.max.x - 0.08, matTopY + 1.45, center.z),
+          new THREE.Quaternion().setFromEuler(new THREE.Euler(0, -Math.PI / 2, 0))
         );
         addSyntheticSlot(
           'SLOT_table_chairs',
@@ -1002,6 +1007,7 @@ export const HomeRoomView: React.FC = () => {
               chair.name = `Table_Chair_0${idx + 1}`;
               chair.position.set(tableCenter.x + spot.dx, matTopY, tableCenter.z + spot.dz);
               chair.rotation.y = spot.rotY;
+              tableChairs.push(chair);
               chair.traverse((c) => {
                 if ((c as THREE.Mesh).isMesh) {
                   const cm = c as THREE.Mesh;
@@ -1444,6 +1450,7 @@ export const HomeRoomView: React.FC = () => {
       'SLOT_table_chairs',
     ]);
 
+    const placedBySlot: Record<string, THREE.Object3D> = {};
     slotsMeta.forEach((slot) => {
       if (STRUCTURAL_ONLY.has(slot.name)) return;
       const variantId = assignedBySlot[slot.name];
@@ -1457,13 +1464,64 @@ export const HomeRoomView: React.FC = () => {
       mesh.position.copy(slot.worldPos);
       mesh.quaternion.copy(slot.worldQuat);
       refs.placedGroup.add(mesh);
+      placedBySlot[slot.name] = mesh;
     });
-  }, [assignedBySlot, lightColorId, slotsMeta]);
 
-  // Smoothly pan camera to look right at the clicked slot
+    // Dynamically update tableHalfExtents, 4 chair positions, and character Z based on active table dimensions
+    if (refs.roomBounds) {
+      const b = refs.roomBounds;
+      const activeTableMesh = placedBySlot['SLOT_center_desk_01'];
+      if (activeTableMesh) {
+        activeTableMesh.updateMatrixWorld(true);
+        const tBox = new THREE.Box3().setFromObject(activeTableMesh);
+        const tSize = tBox.getSize(new THREE.Vector3());
+        b.tableHalfExtents = { x: tSize.x / 2, z: tSize.z / 2 };
+      } else {
+        b.tableHalfExtents = { ...b.defaultTableHalfExtents };
+      }
+
+      const KNEE_CLEARANCE_FROM_TABLE = 0.36;
+      const distX = b.tableHalfExtents.x + b.chairMetrics.frontDepth + KNEE_CLEARANCE_FROM_TABLE;
+      const distZ = b.tableHalfExtents.z + b.chairMetrics.frontDepth + KNEE_CLEARANCE_FROM_TABLE;
+      const offsets = [
+        { dx: 0, dz: -distZ, rotY: 0 },
+        { dx: distX, dz: 0, rotY: -Math.PI / 2 },
+        { dx: 0, dz: distZ, rotY: Math.PI },
+        { dx: -distX, dz: 0, rotY: Math.PI / 2 },
+      ];
+      refs.tableChairs.forEach((chair, idx) => {
+        const s = offsets[idx];
+        if (!s) return;
+        chair.position.set(b.tableCenter.x + s.dx, b.matTopY, b.tableCenter.z + s.dz);
+        chair.rotation.y = s.rotY;
+      });
+
+      const chairSlotMeta = slotsMeta.find((s) => s.name === 'SLOT_table_chairs');
+      if (chairSlotMeta) {
+        chairSlotMeta.worldPos.set(b.tableCenter.x + distX, b.matTopY, b.tableCenter.z);
+        const chairRing = refs.slotMeshes.find((m) => m.userData.slotName === 'SLOT_table_chairs');
+        if (chairRing) {
+          chairRing.position.set(b.tableCenter.x + distX, b.matTopY + 0.025, b.tableCenter.z);
+        }
+      }
+
+      if (refs.alexGroup) {
+        refs.alexGroup.position.z = getCharacterZForAnim(b, activeExtAnim);
+      }
+    }
+  }, [assignedBySlot, lightColorId, slotsMeta, activeExtAnim]);
+
+  // Smoothly pan camera to look right at the clicked slot (except Window View -> keep default room view)
   const panCameraToSlot = (slot: SlotMeta) => {
     const refs = sceneRefs.current;
     if (!refs || !refs.roomBounds) return;
+    if (slot.name === 'SLOT_window_view') {
+      refs.camState.targetPos = refs.defaultCamPos.clone();
+      refs.camState.targetYaw = refs.defaultYaw;
+      refs.camState.targetPitch = refs.defaultPitch;
+      setSelectedSlot(slot.name);
+      return;
+    }
     const b = refs.roomBounds;
 
     // Stand ~1.8m away from the slot along its inward facing direction (or toward room center)
