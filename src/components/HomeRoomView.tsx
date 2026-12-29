@@ -840,7 +840,7 @@ export const HomeRoomView: React.FC = () => {
 
         // Load active character into the room and start Breathing Idle when Room Editor is open
         loader.load(
-          `${baseUrl}3D/characters/${dress.characterId}.glb?v=8`,
+          `${baseUrl}3D/characters/${dress.characterId}.glb?v=9`,
           (charGltf) => {
             if (isDisposed || !sceneRefs.current) return;
             const charModel = charGltf.scene;
@@ -1270,7 +1270,7 @@ export const HomeRoomView: React.FC = () => {
 
     const loader = new GLTFLoader();
     loader.load(
-      `${baseUrl}3D/characters/${charId}.glb?v=8`,
+      `${baseUrl}3D/characters/${charId}.glb?v=9`,
       (charGltf) => {
         if (!sceneRefs.current?.roomBounds || loadId !== charLoadSeqRef.current) return;
         if (sceneRefs.current.alexGroup) {
