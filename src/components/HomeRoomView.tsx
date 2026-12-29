@@ -534,7 +534,14 @@ export const HomeRoomView: React.FC = () => {
     alexFaceMeshes: THREE.Mesh[];
     alexTopMats: THREE.MeshStandardMaterial[];
     alexBottomMats: THREE.MeshStandardMaterial[];
-    roomBounds: { center: THREE.Vector3; size: THREE.Vector3; min: THREE.Vector3; max: THREE.Vector3; matTopY: number } | null;
+    roomBounds: {
+      center: THREE.Vector3;
+      size: THREE.Vector3;
+      min: THREE.Vector3;
+      max: THREE.Vector3;
+      matTopY: number;
+      tableCenter: THREE.Vector3;
+    } | null;
     camState: {
       yaw: number;
       pitch: number;
@@ -679,6 +686,11 @@ export const HomeRoomView: React.FC = () => {
           ? new THREE.Box3().setFromObject(centerMatObj).max.y
           : box.min.y + 0.174;
 
+        const tableObj = room.getObjectByName('SLOT_center_desk_01') || room.getObjectByName('Center_Table_Top');
+        const tableCenter = tableObj
+          ? new THREE.Box3().setFromObject(tableObj).getCenter(new THREE.Vector3())
+          : new THREE.Vector3(center.x, matTopY, center.z);
+
         if (sceneRefs.current) {
           sceneRefs.current.roomBounds = {
             center: center.clone(),
@@ -686,6 +698,7 @@ export const HomeRoomView: React.FC = () => {
             min: box.min.clone(),
             max: box.max.clone(),
             matTopY,
+            tableCenter: tableCenter.clone(),
           };
         }
 
@@ -776,13 +789,37 @@ export const HomeRoomView: React.FC = () => {
 
         setIsLoading(false);
 
+        // Place 4 chairs equally around the center table on top of the mat
+        loader.load(
+          `${baseUrl}3D/models/chair.glb?v=1`,
+          (chairGltf) => {
+            if (isDisposed) return;
+            const chairRadius = 1.22;
+            const chairSpots: { dx: number; dz: number; rotY: number }[] = [
+              { dx: 0, dz: -chairRadius, rotY: 0 },
+              { dx: chairRadius, dz: 0, rotY: -Math.PI / 2 },
+              { dx: 0, dz: chairRadius, rotY: Math.PI },
+              { dx: -chairRadius, dz: 0, rotY: Math.PI / 2 },
+            ];
+            chairSpots.forEach((spot, idx) => {
+              const chair = chairGltf.scene.clone(true);
+              chair.name = `Table_Chair_0${idx + 1}`;
+              chair.position.set(tableCenter.x + spot.dx, matTopY, tableCenter.z + spot.dz);
+              chair.rotation.y = spot.rotY;
+              scene.add(chair);
+            });
+          },
+          undefined,
+          (e) => console.warn('Could not load chair.glb:', e)
+        );
+
         // Load active character into the room and start Breathing Idle when Room Editor is open
         loader.load(
           `${baseUrl}3D/characters/${dress.characterId}.glb?v=8`,
           (charGltf) => {
             if (isDisposed || !sceneRefs.current) return;
             const charModel = charGltf.scene;
-            charModel.position.set(center.x, matTopY, center.z - 1.15);
+            charModel.position.set(tableCenter.x, matTopY, tableCenter.z - 0.92);
             charModel.rotation.y = 0;
             scene.add(charModel);
 
@@ -1189,7 +1226,7 @@ export const HomeRoomView: React.FC = () => {
   const loadCharacterIntoRoom = (charId: CharacterId, activeAnimToPlay: 'none' | ExternalAnimId = 'none') => {
     const refs = sceneRefs.current;
     if (!refs || !refs.roomBounds) return;
-    const { center, matTopY } = refs.roomBounds;
+    const { matTopY, tableCenter } = refs.roomBounds;
     const loadId = ++charLoadSeqRef.current;
 
     if (refs.alexGroup) {
@@ -1213,7 +1250,7 @@ export const HomeRoomView: React.FC = () => {
           sceneRefs.current.alexMixer?.stopAllAction();
         }
         const charModel = charGltf.scene;
-        charModel.position.set(center.x, matTopY, center.z - 1.15);
+        charModel.position.set(tableCenter.x, matTopY, getCharacterZForAnim(tableCenter.z, activeAnimToPlay));
         charModel.rotation.y = 0;
         sceneRefs.current.scene.add(charModel);
 
@@ -1317,6 +1354,11 @@ export const HomeRoomView: React.FC = () => {
     charModel.userData.restHipsY = hipsH;
   };
 
+  const getCharacterZForAnim = (tableCenterZ: number, animId: 'none' | ExternalAnimId) =>
+    animId === 'SittingLaughing' || animId === 'BreathingSittingLaughing'
+      ? tableCenterZ - 1.16
+      : tableCenterZ - 0.92;
+
   const playGroundedExternalAnimation = (
     animId: ExternalAnimId,
     charModel: THREE.Object3D,
@@ -1346,7 +1388,9 @@ export const HomeRoomView: React.FC = () => {
     const action = mixer.clipAction(clip);
     action.setLoop(THREE.LoopRepeat, Infinity);
     actions[animId] = action;
+    const tableCenterZ = sceneRefs.current?.roomBounds?.tableCenter.z ?? -0.15;
     charModel.position.y = matTopY;
+    charModel.position.z = getCharacterZForAnim(tableCenterZ, animId);
     action.reset().play();
     mixer.update(0);
     snapCharacterToMat(charModel, matTopY);
@@ -1355,12 +1399,13 @@ export const HomeRoomView: React.FC = () => {
   const handleToggleExtAnim = (animId: ExternalAnimId) => {
     const refs = sceneRefs.current;
     if (!refs || !refs.alexMixer || !refs.alexGroup || !refs.roomBounds) return;
-    const matTopY = refs.roomBounds.matTopY;
+    const { matTopY, tableCenter } = refs.roomBounds;
     const { toast: label, file: animFile } = EXTERNAL_ANIMS[animId];
 
     if (activeExtAnim === animId) {
       refs.alexMixer.stopAllAction();
       refs.alexGroup.position.y = matTopY;
+      refs.alexGroup.position.z = getCharacterZForAnim(tableCenter.z, 'none');
       setActiveExtAnim('none');
       showToast('T-Pose');
       return;
@@ -1371,6 +1416,7 @@ export const HomeRoomView: React.FC = () => {
       cacheCharacterRestOffsets(refs.alexGroup);
       refs.alexMixer.stopAllAction();
       refs.alexGroup.position.y = matTopY;
+      refs.alexGroup.position.z = getCharacterZForAnim(tableCenter.z, animId);
       existing.reset().play();
       refs.alexMixer.update(0);
       snapCharacterToMat(refs.alexGroup, matTopY);
