@@ -489,6 +489,7 @@ export const HomeRoomView: React.FC = () => {
 
   const [showDressModal, setShowDressModal] = useState(false);
   const [charEditorTab, setCharEditorTab] = useState<'none' | 'character' | 'outfits' | 'preview'>('outfits');
+  const [activeOutfitSlot, setActiveOutfitSlot] = useState<'shirt' | 'pant' | 'shoes' | null>('shirt');
   const [outfitPlaceholders, setOutfitPlaceholders] = useState<{ shirt: string; pant: string; shoes: string }>({
     shirt: 'Default',
     pant: 'Default',
@@ -1168,13 +1169,20 @@ export const HomeRoomView: React.FC = () => {
     }
   }, [dress]);
 
-  const focusCameraOnAlex = () => {
+  const focusCharacterPart = (part: 'full' | 'shirt' | 'pant' | 'shoes' = 'full') => {
     const refs = sceneRefs.current;
     if (!refs || !refs.alexGroup) return;
     const ap = refs.alexGroup.position;
-    refs.camState.targetPos = new THREE.Vector3(ap.x, ap.y + 1.18, ap.z + 1.95);
+    const targets: Record<'full' | 'shirt' | 'pant' | 'shoes', { y: number; z: number; pitch: number }> = {
+      full: { y: 1.18, z: 1.95, pitch: -0.06 },
+      shirt: { y: 1.24, z: 1.25, pitch: -0.06 },
+      pant: { y: 0.82, z: 1.28, pitch: -0.14 },
+      shoes: { y: 0.38, z: 1.15, pitch: -0.22 },
+    };
+    const t = targets[part];
+    refs.camState.targetPos = new THREE.Vector3(ap.x, ap.y + t.y, ap.z + t.z);
     refs.camState.targetYaw = 0;
-    refs.camState.targetPitch = -0.06;
+    refs.camState.targetPitch = t.pitch;
   };
 
   const loadCharacterIntoRoom = (charId: CharacterId, activeAnimToPlay: 'none' | ExternalAnimId = 'none') => {
@@ -1487,7 +1495,8 @@ export const HomeRoomView: React.FC = () => {
               setSelectedSlot(null);
               setShowEditor(false);
               setCharEditorTab('outfits');
-              focusCameraOnAlex();
+              setActiveOutfitSlot('shirt');
+              focusCharacterPart('shirt');
               setShowDressModal(true);
             }}
             className={`px-3.5 py-1.5 rounded-full text-[11px] font-extrabold flex items-center gap-1.5 border shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_4px_12px_rgba(0,0,0,0.35)] transition-all active:scale-95 ${
@@ -1759,38 +1768,68 @@ export const HomeRoomView: React.FC = () => {
             </div>
           )}
 
-          {charEditorTab === 'outfits' && (
-            <div className="rounded-3xl bg-[#1E1433]/82 backdrop-blur-xl border border-white/25 p-3.5 shadow-[0_12px_36px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.2)] space-y-3">
-              <div className="flex items-center justify-between">
-                <label className="text-[11px] font-extrabold uppercase tracking-wide text-white/90">
-                  👕 Edit Outfits
-                </label>
-                <button
-                  onClick={() => setCharEditorTab('none')}
-                  className="w-6 h-6 rounded-full bg-gradient-to-b from-[#FF5B6E] to-[#E11D48] text-white border border-white/40 flex items-center justify-center shadow"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              </div>
+          {charEditorTab === 'outfits' && (() => {
+            const OUTFIT_SLOTS = [
+              { key: 'shirt' as const, label: 'Shirt', options: ['Default', 'Street', 'Cyber', 'Classic'] },
+              { key: 'pant' as const, label: 'Pant', options: ['Default', 'Cargo', 'Denim', 'Track'] },
+              { key: 'shoes' as const, label: 'Shoes', options: ['Default', 'Sneakers', 'Boots', 'Runner'] },
+            ];
+            const expandedSlot = OUTFIT_SLOTS.find((s) => s.key === activeOutfitSlot) ?? null;
+            return (
+              <div className="rounded-3xl bg-[#1E1433]/82 backdrop-blur-xl border border-white/25 p-3.5 shadow-[0_12px_36px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.2)] space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <label className="text-[11px] font-extrabold uppercase tracking-wide text-white/90">
+                    Edit Outfits
+                  </label>
+                  <button
+                    onClick={() => {
+                      setCharEditorTab('none');
+                      focusCharacterPart('full');
+                    }}
+                    className="w-6 h-6 rounded-full bg-gradient-to-b from-[#FF5B6E] to-[#E11D48] text-white border border-white/40 flex items-center justify-center shadow"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
 
-              {(
-                [
-                  { key: 'shirt', label: '👕 Shirt Textures', options: ['Default', 'Street', 'Cyber', 'Classic'] },
-                  { key: 'pant', label: '👖 Pant Textures', options: ['Default', 'Cargo', 'Denim', 'Track'] },
-                  { key: 'shoes', label: '👟 Shoes Textures', options: ['Default', 'Sneakers', 'Boots', 'Runner'] },
-                ] as const
-              ).map((slot) => (
-                <div key={slot.key}>
-                  <label className="text-[10px] font-bold uppercase text-purple-200/75">{slot.label}</label>
-                  <div className="grid grid-cols-4 gap-1.5 mt-1">
-                    {slot.options.map((opt) => {
-                      const active = outfitPlaceholders[slot.key] === opt;
+                {/* Shirt, Pant, Shoes in one row (Shirt expanded by default, others shrunken) */}
+                <div className="grid grid-cols-3 gap-1.5">
+                  {OUTFIT_SLOTS.map((slot) => {
+                    const isExpanded = activeOutfitSlot === slot.key;
+                    return (
+                      <button
+                        key={slot.key}
+                        onClick={() => {
+                          if (isExpanded) {
+                            setActiveOutfitSlot(null);
+                            focusCharacterPart('full');
+                          } else {
+                            setActiveOutfitSlot(slot.key);
+                            focusCharacterPart(slot.key);
+                          }
+                        }}
+                        className={`py-1.5 px-2 rounded-full text-[11px] font-extrabold border shadow-[inset_0_1px_0_rgba(255,255,255,0.25)] transition-all ${
+                          isExpanded
+                            ? 'bg-gradient-to-r from-[#38E1FF] to-[#9D50FF] text-white border-white/60'
+                            : 'bg-white/10 text-purple-100 border-white/20 hover:bg-white/15'
+                        }`}
+                      >
+                        {slot.label}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {expandedSlot && (
+                  <div className="grid grid-cols-4 gap-1.5">
+                    {expandedSlot.options.map((opt) => {
+                      const active = outfitPlaceholders[expandedSlot.key] === opt;
                       return (
                         <button
                           key={opt}
                           onClick={() => {
-                            setOutfitPlaceholders((p) => ({ ...p, [slot.key]: opt }));
-                            showToast(`${slot.key.toUpperCase()}: ${opt} (Texture slot ready)`);
+                            setOutfitPlaceholders((p) => ({ ...p, [expandedSlot.key]: opt }));
+                            showToast(`${expandedSlot.label}: ${opt} (Texture slot ready)`);
                           }}
                           className={`px-2 py-1.5 rounded-full text-[10px] font-extrabold border shadow-[inset_0_1px_0_rgba(255,255,255,0.25)] transition-all ${
                             active
@@ -1803,21 +1842,21 @@ export const HomeRoomView: React.FC = () => {
                       );
                     })}
                   </div>
-                </div>
-              ))}
+                )}
 
-              <button
-                onClick={() => {
-                  handleSaveDress();
-                  setCharEditorTab('none');
-                }}
-                className="w-full py-2 rounded-full bg-gradient-to-r from-[#38E1FF] via-[#9D50FF] to-[#EC4899] text-white text-xs font-extrabold border border-white/50 shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_4px_14px_rgba(0,0,0,0.35)] flex items-center justify-center gap-1.5"
-              >
-                <Check className="w-3.5 h-3.5" />
-                <span>Save Character Look</span>
-              </button>
-            </div>
-          )}
+                <button
+                  onClick={() => {
+                    handleSaveDress();
+                    setCharEditorTab('none');
+                    focusCharacterPart('full');
+                  }}
+                  className="w-full py-2 rounded-full bg-gradient-to-r from-[#38E1FF] via-[#9D50FF] to-[#EC4899] text-white text-xs font-extrabold border border-white/50 shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_4px_14px_rgba(0,0,0,0.35)]"
+                >
+                  Save Character Look
+                </button>
+              </div>
+            );
+          })()}
 
           {charEditorTab === 'preview' && (
             <div className="rounded-3xl bg-[#1E1433]/82 backdrop-blur-xl border border-white/25 p-3.5 shadow-[0_12px_36px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.2)] space-y-3">
@@ -1886,7 +1925,13 @@ export const HomeRoomView: React.FC = () => {
           {/* Glossy 3-button Bottom Bar below character */}
           <div className="rounded-2xl bg-[#1E1433]/85 backdrop-blur-xl border border-white/25 p-1.5 shadow-[0_8px_24px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.2)] grid grid-cols-3 gap-1.5">
             <button
-              onClick={() => setCharEditorTab((t) => (t === 'character' ? 'none' : 'character'))}
+              onClick={() => {
+                setCharEditorTab((t) => {
+                  const next = t === 'character' ? 'none' : 'character';
+                  focusCharacterPart('full');
+                  return next;
+                });
+              }}
               className={`py-2 px-2 rounded-xl text-[10.5px] font-extrabold border shadow-[inset_0_1px_0_rgba(255,255,255,0.3)] flex items-center justify-center gap-1 transition-all ${
                 charEditorTab === 'character'
                   ? 'bg-gradient-to-r from-[#38E1FF] to-[#9D50FF] text-white border-white/55'
@@ -1897,7 +1942,17 @@ export const HomeRoomView: React.FC = () => {
               <span className="truncate">Change Character</span>
             </button>
             <button
-              onClick={() => setCharEditorTab((t) => (t === 'outfits' ? 'none' : 'outfits'))}
+              onClick={() => {
+                setCharEditorTab((t) => {
+                  const next = t === 'outfits' ? 'none' : 'outfits';
+                  if (next === 'outfits') {
+                    focusCharacterPart(activeOutfitSlot ?? 'shirt');
+                  } else {
+                    focusCharacterPart('full');
+                  }
+                  return next;
+                });
+              }}
               className={`py-2 px-2 rounded-xl text-[10.5px] font-extrabold border shadow-[inset_0_1px_0_rgba(255,255,255,0.35)] flex items-center justify-center gap-1 transition-all ${
                 charEditorTab === 'outfits'
                   ? 'bg-gradient-to-r from-[#FF9F43] to-[#FF3E8D] text-white border-white/55'
@@ -1908,7 +1963,13 @@ export const HomeRoomView: React.FC = () => {
               <span className="truncate">Edit Outfits</span>
             </button>
             <button
-              onClick={() => setCharEditorTab((t) => (t === 'preview' ? 'none' : 'preview'))}
+              onClick={() => {
+                setCharEditorTab((t) => {
+                  const next = t === 'preview' ? 'none' : 'preview';
+                  focusCharacterPart('full');
+                  return next;
+                });
+              }}
               className={`py-2 px-2 rounded-xl text-[10.5px] font-extrabold border shadow-[inset_0_1px_0_rgba(255,255,255,0.3)] flex items-center justify-center gap-1 transition-all ${
                 charEditorTab === 'preview'
                   ? 'bg-gradient-to-r from-[#38E1FF] to-[#9D50FF] text-white border-white/55'
