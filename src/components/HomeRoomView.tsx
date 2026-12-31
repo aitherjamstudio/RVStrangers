@@ -561,6 +561,7 @@ export const HomeRoomView: React.FC = () => {
   const charLoadSeqRef = useRef(0);
   const roomModelCacheRef = useRef<Map<string, THREE.Object3D>>(new Map());
   const loadingModelUrlsRef = useRef<Set<string>>(new Set());
+  const thumbRendererRef = useRef<THREE.WebGLRenderer | null>(null);
 
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -568,6 +569,7 @@ export const HomeRoomView: React.FC = () => {
   const [dbRoomItemsBySlot, setDbRoomItemsBySlot] = useState<Record<string, SlotVariant[]>>({});
   const [buyingItemId, setBuyingItemId] = useState<string | null>(null);
   const [modelLoadTick, setModelLoadTick] = useState(0);
+  const [thumbUrls, setThumbUrls] = useState<Record<string, string>>({});
   const [showEditor, setShowEditor] = useState(true);
   const [showSlotRings, setShowSlotRings] = useState(true);
   const [activeCategory, setActiveCategory] = useState<SlotCategory>('all_options');
@@ -1305,6 +1307,10 @@ export const HomeRoomView: React.FC = () => {
         container.removeChild(renderer.domElement);
       }
       renderer.dispose();
+      if (thumbRendererRef.current) {
+        thumbRendererRef.current.dispose();
+        thumbRendererRef.current = null;
+      }
       sceneRefs.current = null;
     };
   }, []);
@@ -1735,7 +1741,10 @@ export const HomeRoomView: React.FC = () => {
     const res = await api.purchaseRoomItem(variant.id, token);
     setBuyingItemId(null);
     if (!res?.success) {
-      showToast(res?.error || 'Could not purchase item');
+      const errMsg = res?.error === 'Unauthorized'
+        ? 'Session expired — please sign out & sign in again'
+        : (res?.error || 'Could not purchase item');
+      showToast(errMsg);
       return;
     }
     useGameStore.setState({ coins: res.coins, diamonds: res.diamonds });
@@ -2091,6 +2100,141 @@ export const HomeRoomView: React.FC = () => {
   const selectedPreviewVariant = selectedPreviewId
     ? selectedVariants.find((v) => v.id === selectedPreviewId)
     : undefined;
+
+  // Render crisp 3D thumbnails for items in the currently open slot drawer
+  useEffect(() => {
+    if (!selectedSlotMeta || showDressModal) return;
+    const refs = sceneRefs.current;
+    if (!refs) return;
+
+    const SKIP_3D_THUMB = new Set([
+      'SLOT_curtains',
+      'SLOT_fireplace',
+      'SLOT_window_view',
+      'SLOT_walls',
+    ]);
+    if (SKIP_3D_THUMB.has(selectedSlotMeta.name)) return;
+
+    const renderThumb = (source: THREE.Object3D): string | null => {
+      try {
+        if (!thumbRendererRef.current) {
+          const r = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true });
+          r.setSize(128, 96);
+          r.outputColorSpace = THREE.SRGBColorSpace;
+          thumbRendererRef.current = r;
+        }
+        const r = thumbRendererRef.current;
+        const sc = new THREE.Scene();
+        sc.add(new THREE.AmbientLight(0xffffff, 1.45));
+        const dir = new THREE.DirectionalLight(0xfff5e6, 2.0);
+        dir.position.set(2, 3, 2);
+        sc.add(dir);
+
+        const clone = source.clone(true);
+        clone.position.set(0, 0, 0);
+        clone.rotation.set(0, 0, 0);
+        clone.scale.set(1, 1, 1);
+        clone.visible = true;
+        clone.traverse((o) => { o.visible = true; });
+        sc.add(clone);
+        clone.updateMatrixWorld(true);
+
+        const box = new THREE.Box3().setFromObject(clone);
+        const size = box.getSize(new THREE.Vector3());
+        const center = box.getCenter(new THREE.Vector3());
+        const maxDim = Math.max(size.x, size.y, size.z, 0.001);
+        const scale = 1.25 / maxDim;
+        clone.scale.setScalar(scale);
+        clone.position.set(-center.x * scale, -center.y * scale, -center.z * scale);
+
+        const cam = new THREE.PerspectiveCamera(34, 128 / 96, 0.1, 20);
+        cam.position.set(1.55, 1.12, 1.65);
+        cam.lookAt(0, 0, 0);
+        r.render(sc, cam);
+        return r.domElement.toDataURL('image/png');
+      } catch {
+        return null;
+      }
+    };
+
+    const nextThumbs: Record<string, string> = {};
+    selectedVariants.forEach((variant) => {
+      const key = `${selectedSlotMeta.name}::${variant.id}`;
+      if (thumbUrls[key]) return;
+
+      if (variant.assetUrl) {
+        const fullUrl = variant.assetUrl.startsWith('http')
+          ? variant.assetUrl
+          : `${API_BASE_URL}${variant.assetUrl}`;
+        const cached = roomModelCacheRef.current.get(fullUrl);
+        if (cached) {
+          const url = renderThumb(cached);
+          if (url) nextThumbs[key] = url;
+        } else if (!loadingModelUrlsRef.current.has(fullUrl)) {
+          loadingModelUrlsRef.current.add(fullUrl);
+          new GLTFLoader().load(
+            fullUrl,
+            (gltf) => {
+              loadingModelUrlsRef.current.delete(fullUrl);
+              roomModelCacheRef.current.set(fullUrl, gltf.scene);
+              setModelLoadTick((t) => t + 1);
+            },
+            undefined,
+            () => {
+              loadingModelUrlsRef.current.delete(fullUrl);
+            }
+          );
+        }
+        return;
+      }
+
+      if (selectedSlotMeta.name === 'SLOT_center_desk_01' && variant.id === 'default_oak' && refs.defaultTableMeshes.length > 0) {
+        const g = new THREE.Group();
+        refs.defaultTableMeshes.forEach((m) => g.add(m.clone(true)));
+        const url = renderThumb(g);
+        if (url) nextThumbs[key] = url;
+        return;
+      }
+
+      if (selectedSlotMeta.name === 'SLOT_ceiling_light_01' && variant.id === 'default_pendant' && refs.defaultPendantMeshes.length > 0) {
+        const g = new THREE.Group();
+        refs.defaultPendantMeshes.forEach((m) => g.add(m.clone(true)));
+        const url = renderThumb(g);
+        if (url) nextThumbs[key] = url;
+        return;
+      }
+
+      if (selectedSlotMeta.name === 'SLOT_table_chairs' && refs.tableChairs.length > 0) {
+        const chairClone = refs.tableChairs[0].clone(true);
+        chairClone.traverse((c) => {
+          if ((c as THREE.Mesh).isMesh) {
+            const cm = c as THREE.Mesh;
+            const cMat = (Array.isArray(cm.material) ? cm.material[0] : cm.material);
+            if (cMat instanceof THREE.MeshStandardMaterial) {
+              const clonedMat = cMat.clone();
+              if (cm.name.toLowerCase().includes('cushion') && variant.accent !== undefined) {
+                clonedMat.color.setHex(variant.accent);
+              } else {
+                clonedMat.color.setHex(variant.color);
+              }
+              cm.material = clonedMat;
+            }
+          }
+        });
+        const url = renderThumb(chairClone);
+        if (url) nextThumbs[key] = url;
+        return;
+      }
+
+      const mesh = createVariantMesh(selectedSlotMeta, variant);
+      const url = renderThumb(mesh);
+      if (url) nextThumbs[key] = url;
+    });
+
+    if (Object.keys(nextThumbs).length > 0) {
+      setThumbUrls((prev) => ({ ...prev, ...nextThumbs }));
+    }
+  }, [selectedSlotMeta, showDressModal, modelLoadTick, selectedVariants, thumbUrls]);
   const rawBase = import.meta.env.BASE_URL || './';
   const baseUrl = rawBase.endsWith('/') ? rawBase : `${rawBase}/`;
 
@@ -2393,12 +2537,21 @@ export const HomeRoomView: React.FC = () => {
                   }`}
                 >
                   <div
-                    className="w-full h-11 rounded-xl border border-white/20 flex items-center justify-center relative overflow-hidden"
+                    className="w-full h-12 rounded-xl border border-white/20 flex items-center justify-center relative overflow-hidden p-1"
                     style={{
-                      background: `linear-gradient(135deg, ${swatchHex}44, rgba(20, 11, 36, 0.75))`,
+                      background: `linear-gradient(135deg, ${swatchHex}44, rgba(20, 11, 36, 0.78))`,
                     }}
                   >
-                    <span className="text-xl drop-shadow">{variant.emoji}</span>
+                    {thumbUrls[`${selectedSlotMeta.name}::${variant.id}`] ? (
+                      <img
+                        src={thumbUrls[`${selectedSlotMeta.name}::${variant.id}`]}
+                        alt={variant.label}
+                        className="w-full h-full object-contain drop-shadow"
+                        draggable={false}
+                      />
+                    ) : (
+                      <span className="text-xl drop-shadow">{variant.emoji}</span>
+                    )}
                     {isEquipped && (
                       <span className="absolute top-1 right-1 px-1 py-0.2 rounded bg-emerald-500/90 text-[7px] font-black text-white uppercase">
                         On
