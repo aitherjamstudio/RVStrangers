@@ -67,7 +67,7 @@ function base64UrlToString(str: string): string {
   return new TextDecoder().decode(base64UrlToBytes(str));
 }
 
-async function signJWT(payload: Omit<JWTPayload, 'exp'>, secret: string, expiresInSec: number = 7 * 86400): Promise<string> {
+async function signJWT(payload: Omit<JWTPayload, 'exp'>, secret: string, expiresInSec: number = 30 * 86400): Promise<string> {
   const header = { alg: 'HS256', typ: 'JWT' };
   const fullPayload: JWTPayload = {
     ...payload,

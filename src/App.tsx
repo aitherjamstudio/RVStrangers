@@ -17,7 +17,7 @@ import { GameBackground } from './components/GameBackground';
 import { initGlobalClickSound, initBackgroundMusic } from './utils/sound';
 
 export const App: React.FC = () => {
-  const { currentScreen, toastMessage, initSessionFromD1 } = useGameStore();
+  const { currentScreen, isAuthenticated, isGuest, toastMessage, initSessionFromD1 } = useGameStore();
 
   useEffect(() => {
     initSessionFromD1();
@@ -29,11 +29,12 @@ export const App: React.FC = () => {
     };
   }, []);
 
-  const isFullBleedAuth = currentScreen === 'welcome' || currentScreen === 'profile-setup';
-  const isHome3D = currentScreen === 'home';
+  const effectiveScreen = !isAuthenticated && !isGuest ? 'welcome' : currentScreen;
+  const isFullBleedAuth = effectiveScreen === 'welcome' || effectiveScreen === 'profile-setup';
+  const isHome3D = effectiveScreen === 'home';
 
   return (
-    <div className={`${isHome3D ? 'h-[100dvh] overflow-hidden' : 'min-h-[100dvh]'} ${currentScreen === 'profile-setup' ? 'bg-[#07000E]' : 'bg-[#11031D]'} text-white flex flex-col items-center font-comfortaa relative selection:bg-accent selection:text-white`}>
+    <div className={`${isHome3D ? 'h-[100dvh] overflow-hidden' : 'min-h-[100dvh]'} ${effectiveScreen === 'profile-setup' ? 'bg-[#07000E]' : 'bg-[#11031D]'} text-white flex flex-col items-center font-comfortaa relative selection:bg-accent selection:text-white`}>
       {/* Game Ambient Background (excluded from login, profile setup & full-bleed 3D home) */}
       {!isFullBleedAuth && !isHome3D && <GameBackground />}
 
@@ -49,25 +50,25 @@ export const App: React.FC = () => {
       >
         
         {/* Global Persistent Top Navigation (Hidden on auth screens and full-screen 3D Home) */}
-        {currentScreen !== 'welcome' && currentScreen !== 'profile-setup' && currentScreen !== 'home' && <TopNav />}
+        {effectiveScreen !== 'welcome' && effectiveScreen !== 'profile-setup' && effectiveScreen !== 'home' && <TopNav />}
 
         {/* Active Screen Display (Routed by state) */}
-        <main className={`flex-1 w-full ${currentScreen === 'welcome' ? 'flex flex-col items-center justify-center' : currentScreen === 'profile-setup' ? 'flex flex-col items-center' : ''}`}>
-          {currentScreen === 'welcome' && <WelcomeAuthView />}
-          {currentScreen === 'profile-setup' && <ProfileSetupView />}
-          {currentScreen === 'dashboard' && <DashboardView />}
-          {currentScreen === 'game' && <GameTable />}
-          {currentScreen === 'friends' && <FriendsView />}
-          {currentScreen === 'settings' && <SettingsView />}
-          {currentScreen === 'profile' && <ProfileView />}
-          {currentScreen === 'my-cards' && <MyCardsView />}
-          {currentScreen === 'matchmaking' && <MatchmakingModal />}
-          {currentScreen === 'store' && <StoreView />}
-          {currentScreen === 'home' && <HomeRoomView />}
+        <main className={`flex-1 w-full ${effectiveScreen === 'welcome' ? 'flex flex-col items-center justify-center' : effectiveScreen === 'profile-setup' ? 'flex flex-col items-center' : ''}`}>
+          {effectiveScreen === 'welcome' && <WelcomeAuthView />}
+          {effectiveScreen === 'profile-setup' && <ProfileSetupView />}
+          {effectiveScreen === 'dashboard' && <DashboardView />}
+          {effectiveScreen === 'game' && <GameTable />}
+          {effectiveScreen === 'friends' && <FriendsView />}
+          {effectiveScreen === 'settings' && <SettingsView />}
+          {effectiveScreen === 'profile' && <ProfileView />}
+          {effectiveScreen === 'my-cards' && <MyCardsView />}
+          {effectiveScreen === 'matchmaking' && <MatchmakingModal />}
+          {effectiveScreen === 'store' && <StoreView />}
+          {effectiveScreen === 'home' && <HomeRoomView />}
         </main>
 
         {/* Global Persistent Navigation (Hidden on auth screens and full-screen 3D Home) */}
-        {currentScreen !== 'welcome' && currentScreen !== 'profile-setup' && currentScreen !== 'home' && <BottomNav />}
+        {effectiveScreen !== 'welcome' && effectiveScreen !== 'profile-setup' && effectiveScreen !== 'home' && <BottomNav />}
 
         {/* Global Toast Notification */}
         {toastMessage && (

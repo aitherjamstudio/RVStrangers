@@ -143,7 +143,14 @@ export const useGameStore = create<GameStore>((set, get) => ({
   currentScreen: initialSession
     ? (initialSession.user.isGuest || hasCompletedProfile(initialSession.user) ? 'dashboard' : 'profile-setup')
     : 'welcome',
-  setScreen: (screen) => set({ currentScreen: screen }),
+  setScreen: (screen) => {
+    const { isAuthenticated, isGuest } = get();
+    if (screen !== 'welcome' && !isAuthenticated && !isGuest) {
+      set({ currentScreen: 'welcome' });
+      return;
+    }
+    set({ currentScreen: screen });
+  },
   isDarkMode: true,
   toggleTheme: () => set((state) => ({ isDarkMode: !state.isDarkMode })),
   gameSettings: getInitialGameSettings(),
@@ -208,6 +215,19 @@ export const useGameStore = create<GameStore>((set, get) => ({
         isAuthenticated: !me.user.isGuest,
         isGuest: Boolean(me.user.isGuest),
         ...(needsProfileSetup ? { currentScreen: 'profile-setup' as ScreenType } : {}),
+      });
+    } else if (me && !me.success && (me.status === 401 || me.status === 403 || me.error === 'Unauthorized')) {
+      try {
+        localStorage.removeItem(SESSION_STORAGE_KEY);
+      } catch {}
+      set({
+        currentUser: null,
+        token: null,
+        isAuthenticated: false,
+        isGuest: false,
+        coins: 0,
+        diamonds: 0,
+        currentScreen: 'welcome',
       });
     }
   },

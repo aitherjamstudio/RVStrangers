@@ -160,7 +160,8 @@ class ApiService {
         method: 'GET',
         headers: this.getHeaders(token),
       });
-      return await res.json();
+      const data = await res.json().catch(() => ({}));
+      return { ...data, status: res.status };
     } catch (err) {
       return null;
     }
