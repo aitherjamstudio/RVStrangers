@@ -556,7 +556,7 @@ function createVariantMesh(slot: SlotMeta, variant: SlotVariant): THREE.Group {
 }
 
 export const HomeRoomView: React.FC = () => {
-  const { setScreen, showToast, token, isGuest } = useGameStore();
+  const { setScreen, showToast, token, isGuest, coins, diamonds } = useGameStore();
   const mountRef = useRef<HTMLDivElement>(null);
   const charLoadSeqRef = useRef(0);
   const roomModelCacheRef = useRef<Map<string, THREE.Object3D>>(new Map());
@@ -1319,7 +1319,7 @@ export const HomeRoomView: React.FC = () => {
   useEffect(() => {
     const refs = sceneRefs.current;
     if (!refs) return;
-    refs.slotMarkersGroup.visible = showSlotRings && !showDressModal;
+    refs.slotMarkersGroup.visible = showSlotRings && !showDressModal && !selectedSlot;
     refs.slotMeshes.forEach((m) => {
       const slotName = m.userData.slotName as string;
       const meta = slotsMeta.find((s) => s.name === slotName);
@@ -1651,23 +1651,27 @@ export const HomeRoomView: React.FC = () => {
     }
     const b = refs.roomBounds;
 
-    // Stand ~1.8m away from the slot along its inward facing direction (or toward room center)
+    // Stand ~2.1m away and aim slightly below floor items so the 3D item sits in the open upper-center hero stage
     const dirToSlot = slot.worldPos.clone().sub(b.center);
     dirToSlot.y = 0;
     const standPos = new THREE.Vector3();
     if (dirToSlot.lengthSq() < 0.25) {
       // Center slot: stand toward front of room
-      standPos.set(slot.worldPos.x, b.min.y + 1.48, slot.worldPos.z + 1.85);
+      standPos.set(slot.worldPos.x, b.min.y + 1.56, slot.worldPos.z + 2.25);
     } else {
       dirToSlot.normalize();
-      standPos.copy(slot.worldPos).addScaledVector(dirToSlot, -1.85);
-      standPos.y = b.min.y + 1.48;
+      standPos.copy(slot.worldPos).addScaledVector(dirToSlot, -2.05);
+      standPos.y = b.min.y + 1.52;
     }
 
     standPos.x = Math.max(b.min.x + 0.65, Math.min(b.max.x - 0.65, standPos.x));
     standPos.z = Math.max(b.min.z + 0.65, Math.min(b.max.z - 0.65, standPos.z));
 
-    const lookVec = slot.worldPos.clone().sub(standPos);
+    const lookTarget = slot.worldPos.clone();
+    if (slot.anchorType === 'floor') {
+      lookTarget.y -= 0.24;
+    }
+    const lookVec = lookTarget.sub(standPos);
     const horizDist = Math.max(0.1, Math.hypot(lookVec.x, lookVec.z));
     const targetYaw = Math.atan2(-lookVec.x, -lookVec.z);
     const targetPitch = Math.max(-0.85, Math.min(0.75, Math.atan2(lookVec.y, horizDist)));
@@ -2244,8 +2248,8 @@ export const HomeRoomView: React.FC = () => {
       {/* Full-bleed 3D Room Canvas */}
       <div ref={mountRef} className="w-full h-full touch-none" />
 
-      {/* Projected Outward '+' / Assigned Badges for All Visible Slots (Hidden in Character Editor) */}
-      {showSlotRings && !showDressModal && !isLoading && (
+      {/* Projected Outward '+' / Change Badges (Hidden while Character Editor or a Slot Inspector is open so hero 3D item stays clean) */}
+      {showSlotRings && !showDressModal && !selectedSlot && !isLoading && (
         <div className="fixed inset-0 z-10 pointer-events-none overflow-hidden">
           {projectedSlots.map((p) => {
             if (!p.visible) return null;
@@ -2285,8 +2289,8 @@ export const HomeRoomView: React.FC = () => {
         </div>
       )}
 
-      {/* Top Action Bar (Single responsive row: Exit, Room, Character) */}
-      <div className="fixed top-3 sm:top-4 inset-x-3 sm:inset-x-5 z-20 flex justify-center pointer-events-none">
+      {/* Top Action Bar (Single responsive row: Exit, Room, Character + live wallet strip when inspecting a slot) */}
+      <div className="fixed top-3 sm:top-4 inset-x-3 sm:inset-x-5 z-20 flex flex-col items-center gap-2 pointer-events-none">
         <div className="w-full max-w-lg grid grid-cols-3 gap-1.5 sm:gap-2.5 pointer-events-auto">
           <button
             onClick={() => setScreen('dashboard')}
@@ -2335,6 +2339,19 @@ export const HomeRoomView: React.FC = () => {
             <span className="truncate">Character</span>
           </button>
         </div>
+
+        {selectedSlotMeta && !showDressModal && (
+          <div className="flex items-center gap-2 pointer-events-auto">
+            <div className="px-3 py-1 rounded-full bg-[#120A22]/80 backdrop-blur-xl border border-amber-400/35 shadow-lg flex items-center gap-1.5 text-[11px] font-black text-amber-200">
+              <span className="w-3.5 h-3.5 rounded-full bg-gradient-to-b from-amber-300 to-amber-500 border border-amber-100/80 inline-block shadow-sm" />
+              <span>{coins.toLocaleString()}</span>
+            </div>
+            <div className="px-3 py-1 rounded-full bg-[#120A22]/80 backdrop-blur-xl border border-cyan-400/35 shadow-lg flex items-center gap-1.5 text-[11px] font-black text-cyan-200">
+              <span className="w-3 h-3 rotate-45 bg-gradient-to-br from-cyan-300 to-blue-500 border border-cyan-100/80 inline-block shadow-sm" />
+              <span>{diamonds.toLocaleString()}</span>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Top Foldable ROOM EDITOR Panel (Hidden in Character Editor or while inspecting a clicked slot) */}
@@ -2449,203 +2466,217 @@ export const HomeRoomView: React.FC = () => {
         </div>
       )}
 
-      {/* Selected Slot Action Bar (Matches glossy card mockup) */}
+      {/* Selected Slot Hero Changer & Buyer Dock */}
       {!showDressModal && selectedSlotMeta && (() => {
-        const headerThumbId = selectedPreviewId ?? selectedAssignedId ?? selectedVariants[0]?.id;
-        const headerThumb = headerThumbId ? thumbUrls[`${selectedSlotMeta.name}::${headerThumbId}`] : undefined;
-        return (
-        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-20 w-[94vw] max-w-lg px-4 pt-2.5 pb-4 rounded-[28px] bg-gradient-to-b from-[#23153C]/92 to-[#140B26]/95 ring-1 ring-white/20 backdrop-blur-2xl shadow-[0_20px_50px_rgba(0,0,0,0.65),0_0_32px_rgba(124,58,237,0.28),inset_0_1px_0_rgba(255,255,255,0.24)] flex flex-col gap-3 pointer-events-auto">
-          <div className="w-11 h-1 rounded-full bg-white/30 mx-auto" />
+        const activeVar = selectedPreviewVariant ?? selectedVariants.find((v) => v.id === selectedAssignedId);
+        const renderCurrencyBadge = (priceText: string | undefined) => {
+          if (!priceText) return null;
+          const isGem = priceText.includes('💎');
+          const num = priceText.replace(/[^0-9]/g, '');
+          return (
+            <span className="inline-flex items-center gap-1">
+              {isGem ? (
+                <span className="w-2.5 h-2.5 rotate-45 bg-gradient-to-br from-cyan-300 to-blue-500 border border-white/60 inline-block" />
+              ) : (
+                <span className="w-2.5 h-2.5 rounded-full bg-gradient-to-b from-amber-300 to-amber-500 border border-amber-100/80 inline-block" />
+              )}
+              <span>{num || priceText}</span>
+            </span>
+          );
+        };
+        const closeSlotView = () => {
+          setPreviewBySlot({});
+          setSelectedSlot(null);
+          const refs = sceneRefs.current;
+          if (refs) {
+            refs.camState.targetPos = refs.defaultCamPos.clone();
+            refs.camState.targetYaw = refs.defaultYaw;
+            refs.camState.targetPitch = refs.defaultPitch;
+          }
+        };
 
-          <div className="flex items-center justify-between gap-2.5">
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-white/15 to-white/5 border border-white/25 flex items-center justify-center shrink-0 overflow-hidden p-1 shadow-inner">
-                {headerThumb ? (
-                  <img src={headerThumb} alt={selectedSlotMeta.label} className="w-full h-full object-contain drop-shadow" draggable={false} />
-                ) : (
-                  <span className="text-lg">{selectedSlotMeta.emoji}</span>
-                )}
-              </div>
-              <div className="min-w-0">
-                <p className="text-sm font-black tracking-tight text-white truncate leading-tight">{selectedSlotMeta.label}</p>
-                <p className="text-[11px] font-semibold text-purple-200/85 truncate mt-0.5">
-                  {selectedPreviewVariant
-                    ? `Previewing: ${selectedPreviewVariant.label}`
+        return (
+        <div className="fixed bottom-3 sm:bottom-4 left-1/2 -translate-x-1/2 z-20 w-[95vw] max-w-xl flex flex-col gap-2 pointer-events-none">
+          {/* Floating Action Strip above shelf — keeps 3D item unobstructed */}
+          <div className="flex items-center justify-between gap-2 px-1 pointer-events-auto">
+            <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#120A22]/85 backdrop-blur-xl border border-white/15 shadow-lg min-w-0">
+              <span
+                className={`w-2 h-2 rounded-full shrink-0 ${
+                  selectedPreviewVariant
+                    ? 'bg-amber-400 shadow-[0_0_8px_#fbbf24]'
                     : selectedAssignedId
-                      ? `Equipped: ${selectedVariants.find((v) => v.id === selectedAssignedId)?.label || selectedAssignedId}`
-                      : 'Empty slot — pick an item'}
-                </p>
-              </div>
+                      ? 'bg-emerald-400 shadow-[0_0_8px_#34d399]'
+                      : 'bg-purple-400'
+                }`}
+              />
+              <span className="text-[11px] font-black text-white truncate">{selectedSlotMeta.label}</span>
+              {activeVar && (
+                <span className="text-[10.5px] font-semibold text-purple-200/80 truncate hidden xs:inline">
+                  • {activeVar.label}
+                </span>
+              )}
+              {selectedAssignedId && !selectedPreviewVariant && !(selectedSlotMeta.name in DEFAULT_ASSIGNED_SLOTS) && (
+                <button
+                  onClick={() => handleClearSlot(selectedSlotMeta)}
+                  className="ml-1 p-1 rounded-full bg-rose-500/20 hover:bg-rose-500/80 text-rose-200 hover:text-white transition-colors"
+                  title="Remove item"
+                >
+                  <Trash2 className="w-3 h-3" />
+                </button>
+              )}
             </div>
 
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex items-center gap-1.5 shrink-0">
               {selectedPreviewVariant ? (
                 <button
                   disabled={buyingItemId !== null}
                   onClick={() => handleBuyPreviewedVariant(selectedSlotMeta, selectedPreviewVariant)}
-                  className="px-4 py-1.5 rounded-full bg-gradient-to-r from-[#FF9F43] via-[#FF5E62] to-[#FF3E8D] text-white text-[11px] font-black border border-amber-200/75 shadow-[0_0_18px_rgba(255,159,67,0.5),inset_0_1px_0_rgba(255,255,255,0.55)] flex items-center gap-1 active:scale-95 transition-all"
+                  className="px-4 py-1.5 rounded-full bg-gradient-to-b from-[#FFBE42] via-[#F97316] to-[#EA580C] hover:brightness-110 text-white text-[11px] font-black tracking-wide border border-amber-200/80 border-b-[3px] border-b-[#9A3412] shadow-[0_8px_22px_rgba(249,115,22,0.45)] flex items-center gap-1.5 active:translate-y-0.5 transition-all"
                 >
-                  <span>{buyingItemId === selectedPreviewVariant.id ? 'Buying...' : `Buy ${selectedPreviewVariant.price || ''}`}</span>
+                  {buyingItemId === selectedPreviewVariant.id ? (
+                    <span>Unlocking...</span>
+                  ) : (
+                    <>
+                      <span>Buy &amp; Equip</span>
+                      <span className="px-1.5 py-0.5 rounded-full bg-black/25 text-[10px]">
+                        {renderCurrencyBadge(selectedPreviewVariant.price)}
+                      </span>
+                    </>
+                  )}
                 </button>
               ) : (
                 selectedAssignedId && (
-                  <>
-                    <button
-                      onClick={() => handleCycleVariant(selectedSlotMeta)}
-                      className="px-3.5 py-1.5 rounded-full bg-gradient-to-r from-[#38E1FF] to-[#9D50FF] text-white text-[11px] font-extrabold border border-white/45 shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_4px_14px_rgba(56,225,255,0.25)] flex items-center gap-1 active:scale-95 transition-all"
-                    >
-                      <RefreshCw className="w-3 h-3" /> Change
-                    </button>
-                    {!(selectedSlotMeta.name in DEFAULT_ASSIGNED_SLOTS) && (
-                      <button
-                        onClick={() => handleClearSlot(selectedSlotMeta)}
-                        className="px-2.5 py-1.5 rounded-full bg-rose-500/85 text-white text-[10.5px] font-extrabold border border-white/30 flex items-center gap-1 active:scale-95 transition-all"
-                      >
-                        <Trash2 className="w-3 h-3" /> Remove
-                      </button>
-                    )}
-                  </>
+                  <button
+                    onClick={() => handleCycleVariant(selectedSlotMeta)}
+                    className="px-3.5 py-1.5 rounded-full bg-[#120A22]/85 hover:bg-[#1E1338] text-cyan-200 text-[11px] font-extrabold border border-cyan-400/35 backdrop-blur-xl shadow-lg flex items-center gap-1.5 active:scale-95 transition-all"
+                  >
+                    <RefreshCw className="w-3 h-3" />
+                    <span>Next</span>
+                  </button>
                 )
               )}
+
               <button
-                onClick={() => {
-                  setPreviewBySlot({});
-                  setSelectedSlot(null);
-                  const refs = sceneRefs.current;
-                  if (refs) {
-                    refs.camState.targetPos = refs.defaultCamPos.clone();
-                    refs.camState.targetYaw = refs.defaultYaw;
-                    refs.camState.targetPitch = refs.defaultPitch;
-                  }
-                }}
-                className="w-7 h-7 rounded-full bg-gradient-to-b from-[#FF5B6E] to-[#E11D48] text-white border border-white/45 flex items-center justify-center shadow-md active:scale-95 transition-all"
+                onClick={closeSlotView}
+                className="w-8 h-8 rounded-full bg-[#120A22]/85 hover:bg-rose-500 text-white/90 hover:text-white border border-white/20 backdrop-blur-xl flex items-center justify-center shadow-lg active:scale-95 transition-all"
+                title="Back to Room"
               >
-                <X className="w-3.5 h-3.5" />
+                <X className="w-4 h-4" />
               </button>
             </div>
           </div>
 
-          {/* Item Preview Cards (3D preview on top + Default / Coin / Diamond pill below) */}
-          <div className="relative">
-            <div ref={slotScrollRef} className="flex items-stretch gap-2.5 overflow-x-auto no-scrollbar pb-0.5 pr-6 scroll-smooth">
-              {selectedVariants.map((variant) => {
-                const isEquipped = selectedAssignedId === variant.id && !selectedPreviewId;
-                const isPreviewing = selectedPreviewId === variant.id;
-                const isActive = isEquipped || isPreviewing;
-                const isOwned = ownedRoomItems.has(variant.id);
-                const isDefault = !variant.price || variant.price === 'Free' || variant.priceAmount === 0;
-                const bottomLabel = isDefault ? 'Default' : isOwned ? 'Owned' : variant.price;
-                const thumb = thumbUrls[`${selectedSlotMeta.name}::${variant.id}`];
-                const swatchHex = `#${variant.color.toString(16).padStart(6, '0')}`;
-                return (
-                  <button
-                    key={variant.id}
-                    disabled={buyingItemId !== null}
-                    onClick={() => handleSelectOrPreviewVariant(selectedSlotMeta, variant.id)}
-                    className={`w-[104px] sm:w-[110px] shrink-0 rounded-2xl p-2.5 flex flex-col items-center gap-1.5 relative transition-all active:scale-95 ${
-                      isPreviewing
-                        ? 'border-2 border-amber-300 bg-gradient-to-b from-amber-500/20 to-purple-900/55 shadow-[0_0_20px_rgba(251,191,36,0.38)]'
-                        : isActive
-                          ? 'border-2 border-cyan-400 bg-gradient-to-b from-cyan-500/18 to-purple-900/50 shadow-[0_0_16px_rgba(56,225,255,0.28)]'
-                          : 'border border-white/15 bg-white/[0.06] hover:bg-white/[0.11] hover:border-white/30'
-                    }`}
-                  >
-                    {isPreviewing && (
-                      <span className="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded-full bg-gradient-to-r from-amber-300 to-amber-500 text-[#1A0D30] text-[7.5px] font-black uppercase shadow">
-                        Viewing
-                      </span>
-                    )}
-                    {isEquipped && (
-                      <span className="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded-full bg-emerald-400 text-[#0B1F1A] text-[7.5px] font-black uppercase shadow">
-                        On
-                      </span>
-                    )}
-
-                    <div className="w-full h-14 flex items-center justify-center overflow-hidden rounded-xl bg-[radial-gradient(circle_at_50%_65%,rgba(168,85,247,0.22),transparent_72%)]">
-                      {thumb ? (
-                        <img
-                          src={thumb}
-                          alt={variant.label}
-                          className="w-full h-full object-contain drop-shadow-[0_4px_10px_rgba(0,0,0,0.5)]"
-                          draggable={false}
-                        />
-                      ) : (
-                        <div
-                          className="w-11 h-11 rounded-xl border border-white/25 flex items-center justify-center shadow-inner"
-                          style={{ background: `linear-gradient(135deg, ${swatchHex}88, rgba(20,11,36,0.75))` }}
-                        >
-                          <span className="text-xl drop-shadow">{variant.emoji}</span>
-                        </div>
-                      )}
-                    </div>
-
-                    <span className="text-[11px] font-bold text-white truncate w-full text-center leading-tight">
-                      {variant.label}
-                    </span>
-
-                    <span
-                      className={`px-2.5 py-0.5 rounded-full text-[9px] font-extrabold tracking-wide ${
-                        isDefault
-                          ? 'border border-teal-400/70 bg-teal-500/15 text-teal-200 uppercase'
-                          : isOwned
-                            ? 'border border-emerald-400/70 bg-emerald-500/15 text-emerald-200 uppercase'
-                            : String(bottomLabel).includes('💎')
-                              ? 'border border-cyan-400/75 bg-cyan-500/15 text-cyan-200'
-                              : 'border border-amber-400/75 bg-amber-500/15 text-amber-200'
-                      }`}
-                    >
-                      {bottomLabel}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-            {selectedVariants.length > 3 && (
-              <button
-                type="button"
-                onClick={() => slotScrollRef.current?.scrollBy({ left: 160, behavior: 'smooth' })}
-                className="absolute right-0 top-1/2 -translate-y-1/2 w-7 h-10 rounded-l-xl bg-[#19112A]/90 border border-r-0 border-white/20 flex items-center justify-center text-white/85 hover:text-white shadow-lg"
-                title="Scroll more"
-              >
-                <ChevronDown className="w-4 h-4 -rotate-90" />
-              </button>
-            )}
-          </div>
-
-          {/* Light Color Selector when Ceiling Light is selected */}
-          {selectedSlotMeta.name === 'SLOT_ceiling_light_01' && (
-            <div className="pt-1 border-t border-white/10">
-              <p className="text-[9.5px] font-bold uppercase text-purple-200/75 mb-1.5">Light Color</p>
-              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-                {LIGHT_COLOR_OPTIONS.map((lc) => {
-                  const active = lightColorId === lc.id;
-                  return (
-                    <button
-                      key={lc.id}
-                      onClick={() => {
-                        setLightColorId(lc.id);
-                        showToast(`Light Color: ${lc.label}`);
-                      }}
-                      className={`px-2 py-1 rounded-xl text-[10px] font-bold flex items-center gap-1.5 whitespace-nowrap border transition-all ${
-                        active
-                          ? 'bg-gradient-to-r from-[#38E1FF] to-[#9D50FF] text-white border-white/50'
-                          : 'bg-white/10 text-purple-100 border-white/15 hover:bg-white/15'
-                      }`}
-                    >
-                      <span
-                        className="w-3 h-3 rounded-full border border-white/40"
+          {/* Sleek Frosted Glass Carousel Shelf */}
+          <div className="rounded-[26px] bg-gradient-to-b from-[#1A1030]/82 to-[#0D071A]/92 backdrop-blur-2xl border border-white/15 shadow-[0_24px_60px_rgba(0,0,0,0.7),inset_0_1px_0_rgba(255,255,255,0.2)] px-2.5 pt-2.5 pb-2.5 flex flex-col gap-2 pointer-events-auto">
+            {/* Compact Light Color Swatches when Ceiling Light is open */}
+            {selectedSlotMeta.name === 'SLOT_ceiling_light_01' && (
+              <div className="flex items-center justify-between gap-2 px-1 pb-1 border-b border-white/10">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-purple-200/70">Bulb Tint</span>
+                <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
+                  {LIGHT_COLOR_OPTIONS.map((lc) => {
+                    const active = lightColorId === lc.id;
+                    return (
+                      <button
+                        key={lc.id}
+                        onClick={() => {
+                          setLightColorId(lc.id);
+                          showToast(`Light Color: ${lc.label}`);
+                        }}
+                        title={`${lc.label} (${lc.price})`}
+                        className={`w-6 h-6 rounded-full border-2 transition-all shrink-0 ${
+                          active ? 'border-white scale-110 shadow-[0_0_10px_rgba(255,255,255,0.6)]' : 'border-white/30 opacity-80 hover:opacity-100'
+                        }`}
                         style={{ backgroundColor: `#${lc.color.toString(16).padStart(6, '0')}` }}
                       />
-                      <span>{lc.label}</span>
-                      <span className="px-1.5 py-0.5 rounded-full bg-black/30 text-[8.5px] font-extrabold text-amber-300">
-                        {lc.price}
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            <div className="relative">
+              <div ref={slotScrollRef} className="flex items-stretch gap-2.5 overflow-x-auto no-scrollbar py-1.5 px-1 pr-8 scroll-smooth">
+                {selectedVariants.map((variant) => {
+                  const isEquipped = selectedAssignedId === variant.id && !selectedPreviewId;
+                  const isPreviewing = selectedPreviewId === variant.id;
+                  const isOwned = ownedRoomItems.has(variant.id);
+                  const isDefault = !variant.price || variant.price === 'Free' || variant.priceAmount === 0;
+                  const thumb = thumbUrls[`${selectedSlotMeta.name}::${variant.id}`];
+                  const swatchHex = `#${variant.color.toString(16).padStart(6, '0')}`;
+                  return (
+                    <button
+                      key={variant.id}
+                      disabled={buyingItemId !== null}
+                      onClick={() => handleSelectOrPreviewVariant(selectedSlotMeta, variant.id)}
+                      className={`w-[96px] sm:w-[106px] shrink-0 rounded-2xl p-2 flex flex-col items-center gap-1.5 relative transition-all duration-200 active:scale-95 ${
+                        isPreviewing
+                          ? '-translate-y-1.5 scale-[1.03] bg-gradient-to-b from-amber-500/22 via-[#2A1B48]/90 to-[#140B26]/95 ring-2 ring-amber-300 shadow-[0_12px_26px_rgba(251,191,36,0.35)]'
+                          : isEquipped
+                            ? '-translate-y-1 bg-gradient-to-b from-cyan-500/20 via-[#251842]/90 to-[#140B26]/95 ring-2 ring-cyan-400 shadow-[0_10px_24px_rgba(34,211,238,0.28)]'
+                            : 'bg-white/[0.05] hover:bg-white/[0.11] border border-white/10 hover:border-white/25'
+                      }`}
+                    >
+                      {/* Clean Spotlight 3D Stage */}
+                      <div className="w-full h-[58px] flex items-center justify-center relative overflow-hidden rounded-xl bg-[radial-gradient(ellipse_at_50%_78%,rgba(168,85,247,0.24),transparent_72%)]">
+                        {thumb ? (
+                          <img
+                            src={thumb}
+                            alt={variant.label}
+                            className={`w-full h-full object-contain drop-shadow-[0_6px_12px_rgba(0,0,0,0.6)] transition-transform duration-200 ${
+                              isPreviewing || isEquipped ? 'scale-110' : ''
+                            }`}
+                            draggable={false}
+                          />
+                        ) : (
+                          <div
+                            className="w-10 h-10 rounded-full border border-white/25 flex items-center justify-center shadow-inner"
+                            style={{ background: `radial-gradient(circle at 35% 35%, ${swatchHex}, #140B24)` }}
+                          >
+                            <span className="text-lg drop-shadow">{variant.emoji}</span>
+                          </div>
+                        )}
+                      </div>
+
+                      <span className="text-[10.5px] font-bold text-white/95 truncate w-full text-center leading-tight">
+                        {variant.label}
                       </span>
+
+                      <div
+                        className={`w-full py-0.5 rounded-full text-[9.5px] font-black flex items-center justify-center ${
+                          isDefault
+                            ? 'bg-white/10 text-purple-100/90'
+                            : isOwned
+                              ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/35'
+                              : String(variant.price).includes('💎')
+                                ? 'bg-cyan-500/18 text-cyan-200 border border-cyan-400/35'
+                                : 'bg-amber-500/18 text-amber-200 border border-amber-400/35'
+                        }`}
+                      >
+                        {isDefault ? (
+                          <span>Default</span>
+                        ) : isOwned ? (
+                          <span>Owned ✓</span>
+                        ) : (
+                          renderCurrencyBadge(variant.price)
+                        )}
+                      </div>
                     </button>
                   );
                 })}
               </div>
+
+              {selectedVariants.length > 3 && (
+                <button
+                  type="button"
+                  onClick={() => slotScrollRef.current?.scrollBy({ left: 180, behavior: 'smooth' })}
+                  className="absolute right-0 top-1/2 -translate-y-1/2 w-7 h-12 rounded-l-xl bg-[#120A22]/90 border border-r-0 border-white/20 flex items-center justify-center text-white/85 hover:text-white shadow-lg"
+                  title="Scroll more"
+                >
+                  <ChevronDown className="w-4 h-4 -rotate-90" />
+                </button>
+              )}
             </div>
-          )}
+          </div>
         </div>
         );
       })()}
