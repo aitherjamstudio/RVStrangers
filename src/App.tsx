@@ -70,8 +70,8 @@ export const App: React.FC = () => {
         {/* Global Persistent Navigation (Hidden on auth screens and full-screen 3D Home) */}
         {effectiveScreen !== 'welcome' && effectiveScreen !== 'profile-setup' && effectiveScreen !== 'home' && <BottomNav />}
 
-        {/* Global Toast Notification */}
-        {toastMessage && (
+        {/* Global Toast Notification (Hidden inside 3D Room & Character Editor) */}
+        {toastMessage && effectiveScreen !== 'home' && (
           <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-2xl bg-primary border border-accent text-white text-xs sm:text-sm font-bold shadow-2xl animate-fade-in flex items-center gap-2">
             <span>✨</span>
             <span>{toastMessage}</span>
