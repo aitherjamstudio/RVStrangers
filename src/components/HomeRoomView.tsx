@@ -562,6 +562,7 @@ export const HomeRoomView: React.FC = () => {
   const roomModelCacheRef = useRef<Map<string, THREE.Object3D>>(new Map());
   const loadingModelUrlsRef = useRef<Set<string>>(new Set());
   const thumbRendererRef = useRef<THREE.WebGLRenderer | null>(null);
+  const slotScrollRef = useRef<HTMLDivElement>(null);
 
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -2284,15 +2285,15 @@ export const HomeRoomView: React.FC = () => {
         </div>
       )}
 
-      {/* Top Action Bar (Exit Home, Room Editor, Character) */}
-      <div className="fixed top-3 sm:top-4 inset-x-3 sm:inset-x-5 z-20 flex items-center justify-between gap-2 pointer-events-auto">
-        <div className="flex flex-wrap items-center gap-2">
+      {/* Top Action Bar (Single responsive row: Exit, Room, Character) */}
+      <div className="fixed top-3 sm:top-4 inset-x-3 sm:inset-x-5 z-20 flex justify-center pointer-events-none">
+        <div className="w-full max-w-lg grid grid-cols-3 gap-1.5 sm:gap-2.5 pointer-events-auto">
           <button
             onClick={() => setScreen('dashboard')}
-            className="px-3.5 py-1.5 rounded-full bg-gradient-to-b from-[#FF5D73] to-[#D91E46] hover:brightness-110 text-white border border-white/40 text-[11px] font-extrabold flex items-center gap-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_4px_12px_rgba(0,0,0,0.35)] transition-all active:scale-95"
+            className="min-w-0 px-2 sm:px-3.5 py-2 rounded-2xl bg-gradient-to-b from-[#FF5D73] to-[#D91E46] hover:brightness-110 text-white border border-white/40 text-[11px] sm:text-xs font-extrabold flex items-center justify-center gap-1.5 whitespace-nowrap shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_6px_16px_rgba(0,0,0,0.38)] transition-all active:scale-95"
           >
-            <LogOut className="w-3.5 h-3.5" />
-            <span>Exit Home</span>
+            <LogOut className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate">Exit</span>
           </button>
 
           <button
@@ -2304,15 +2305,15 @@ export const HomeRoomView: React.FC = () => {
                 setShowEditor((v) => !v);
               }
             }}
-            className={`px-3.5 py-1.5 rounded-full text-[11px] font-extrabold flex items-center gap-1.5 border shadow-[inset_0_1px_0_rgba(255,255,255,0.4),0_4px_12px_rgba(0,0,0,0.35)] transition-all active:scale-95 ${
+            className={`min-w-0 px-2 sm:px-3.5 py-2 rounded-2xl text-[11px] sm:text-xs font-extrabold flex items-center justify-center gap-1.5 whitespace-nowrap border shadow-[inset_0_1px_0_rgba(255,255,255,0.4),0_6px_16px_rgba(0,0,0,0.38)] transition-all active:scale-95 ${
               showEditor && !showDressModal
                 ? 'bg-gradient-to-b from-[#4F7BFF] to-[#3B38D0] text-white border-white/45'
                 : 'bg-[#1D1234]/85 text-purple-100 border-white/25 hover:bg-[#2A1A4A]/90'
             }`}
           >
-            <Layers className="w-3.5 h-3.5" />
-            <span>Room Editor</span>
-            {showEditor && !showDressModal ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+            <Layers className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate">Room</span>
+            {showEditor && !showDressModal ? <ChevronUp className="w-3.5 h-3.5 shrink-0" /> : <ChevronDown className="w-3.5 h-3.5 shrink-0" />}
           </button>
 
           <button
@@ -2324,14 +2325,14 @@ export const HomeRoomView: React.FC = () => {
               focusCharacterPart('shirt');
               setShowDressModal(true);
             }}
-            className={`px-3.5 py-1.5 rounded-full text-[11px] font-extrabold flex items-center gap-1.5 border shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_4px_12px_rgba(0,0,0,0.35)] transition-all active:scale-95 ${
+            className={`min-w-0 px-2 sm:px-3.5 py-2 rounded-2xl text-[11px] sm:text-xs font-extrabold flex items-center justify-center gap-1.5 whitespace-nowrap border shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_6px_16px_rgba(0,0,0,0.38)] transition-all active:scale-95 ${
               showDressModal
                 ? 'bg-gradient-to-r from-[#FF9F43] to-[#FF3E8D] text-white border-white/50'
-                : 'bg-gradient-to-r from-[#F59E0B]/85 to-[#EC4899]/85 hover:brightness-110 text-white border-white/35'
+                : 'bg-gradient-to-r from-[#F59E0B]/90 to-[#EC4899]/90 hover:brightness-110 text-white border-white/35'
             }`}
           >
-            <Shirt className="w-3.5 h-3.5" />
-            <span>Character</span>
+            <Shirt className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate">Character</span>
           </button>
         </div>
       </div>
@@ -2453,21 +2454,21 @@ export const HomeRoomView: React.FC = () => {
         const headerThumbId = selectedPreviewId ?? selectedAssignedId ?? selectedVariants[0]?.id;
         const headerThumb = headerThumbId ? thumbUrls[`${selectedSlotMeta.name}::${headerThumbId}`] : undefined;
         return (
-        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-20 w-[94vw] max-w-md px-3.5 pt-2 pb-3.5 rounded-3xl bg-[#19112A]/88 border border-purple-300/30 backdrop-blur-xl shadow-[0_14px_40px_rgba(0,0,0,0.55),0_0_24px_rgba(157,80,255,0.22),inset_0_1px_0_rgba(255,255,255,0.22)] flex flex-col gap-2.5 pointer-events-auto">
-          <div className="w-12 h-1 rounded-full bg-white/30 mx-auto" />
+        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-20 w-[94vw] max-w-lg px-4 pt-2.5 pb-4 rounded-[28px] bg-gradient-to-b from-[#23153C]/92 to-[#140B26]/95 ring-1 ring-white/20 backdrop-blur-2xl shadow-[0_20px_50px_rgba(0,0,0,0.65),0_0_32px_rgba(124,58,237,0.28),inset_0_1px_0_rgba(255,255,255,0.24)] flex flex-col gap-3 pointer-events-auto">
+          <div className="w-11 h-1 rounded-full bg-white/30 mx-auto" />
 
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-9 h-9 rounded-full bg-white/10 border border-white/25 flex items-center justify-center shrink-0 overflow-hidden p-1 shadow-inner">
+          <div className="flex items-center justify-between gap-2.5">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-white/15 to-white/5 border border-white/25 flex items-center justify-center shrink-0 overflow-hidden p-1 shadow-inner">
                 {headerThumb ? (
-                  <img src={headerThumb} alt={selectedSlotMeta.label} className="w-full h-full object-contain" draggable={false} />
+                  <img src={headerThumb} alt={selectedSlotMeta.label} className="w-full h-full object-contain drop-shadow" draggable={false} />
                 ) : (
-                  <span className="text-base">{selectedSlotMeta.emoji}</span>
+                  <span className="text-lg">{selectedSlotMeta.emoji}</span>
                 )}
               </div>
               <div className="min-w-0">
-                <p className="text-[13px] font-extrabold text-white truncate leading-tight">{selectedSlotMeta.label}</p>
-                <p className="text-[10.5px] text-purple-200/80 truncate">
+                <p className="text-sm font-black tracking-tight text-white truncate leading-tight">{selectedSlotMeta.label}</p>
+                <p className="text-[11px] font-semibold text-purple-200/85 truncate mt-0.5">
                   {selectedPreviewVariant
                     ? `Previewing: ${selectedPreviewVariant.label}`
                     : selectedAssignedId
@@ -2482,7 +2483,7 @@ export const HomeRoomView: React.FC = () => {
                 <button
                   disabled={buyingItemId !== null}
                   onClick={() => handleBuyPreviewedVariant(selectedSlotMeta, selectedPreviewVariant)}
-                  className="px-3.5 py-1.5 rounded-full bg-gradient-to-r from-[#FF9F43] to-[#FF3E8D] text-white text-[11px] font-extrabold border border-amber-200/70 shadow-[0_0_14px_rgba(255,159,67,0.45),inset_0_1px_0_rgba(255,255,255,0.5)] flex items-center gap-1 active:scale-95 transition-all"
+                  className="px-4 py-1.5 rounded-full bg-gradient-to-r from-[#FF9F43] via-[#FF5E62] to-[#FF3E8D] text-white text-[11px] font-black border border-amber-200/75 shadow-[0_0_18px_rgba(255,159,67,0.5),inset_0_1px_0_rgba(255,255,255,0.55)] flex items-center gap-1 active:scale-95 transition-all"
                 >
                   <span>{buyingItemId === selectedPreviewVariant.id ? 'Buying...' : `Buy ${selectedPreviewVariant.price || ''}`}</span>
                 </button>
@@ -2491,14 +2492,14 @@ export const HomeRoomView: React.FC = () => {
                   <>
                     <button
                       onClick={() => handleCycleVariant(selectedSlotMeta)}
-                      className="px-3 py-1.5 rounded-full bg-gradient-to-r from-[#38E1FF] to-[#9D50FF] text-white text-[10.5px] font-extrabold border border-white/45 shadow-[inset_0_1px_0_rgba(255,255,255,0.4)] flex items-center gap-1 active:scale-95 transition-all"
+                      className="px-3.5 py-1.5 rounded-full bg-gradient-to-r from-[#38E1FF] to-[#9D50FF] text-white text-[11px] font-extrabold border border-white/45 shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_4px_14px_rgba(56,225,255,0.25)] flex items-center gap-1 active:scale-95 transition-all"
                     >
                       <RefreshCw className="w-3 h-3" /> Change
                     </button>
                     {!(selectedSlotMeta.name in DEFAULT_ASSIGNED_SLOTS) && (
                       <button
                         onClick={() => handleClearSlot(selectedSlotMeta)}
-                        className="px-2.5 py-1.5 rounded-full bg-rose-500/85 text-white text-[10.5px] font-extrabold border border-white/30 flex items-center gap-1"
+                        className="px-2.5 py-1.5 rounded-full bg-rose-500/85 text-white text-[10.5px] font-extrabold border border-white/30 flex items-center gap-1 active:scale-95 transition-all"
                       >
                         <Trash2 className="w-3 h-3" /> Remove
                       </button>
@@ -2526,7 +2527,7 @@ export const HomeRoomView: React.FC = () => {
 
           {/* Item Preview Cards (3D preview on top + Default / Coin / Diamond pill below) */}
           <div className="relative">
-            <div className="flex items-stretch gap-2 overflow-x-auto no-scrollbar pb-0.5 pr-4">
+            <div ref={slotScrollRef} className="flex items-stretch gap-2.5 overflow-x-auto no-scrollbar pb-0.5 pr-6 scroll-smooth">
               {selectedVariants.map((variant) => {
                 const isEquipped = selectedAssignedId === variant.id && !selectedPreviewId;
                 const isPreviewing = selectedPreviewId === variant.id;
@@ -2541,12 +2542,12 @@ export const HomeRoomView: React.FC = () => {
                     key={variant.id}
                     disabled={buyingItemId !== null}
                     onClick={() => handleSelectOrPreviewVariant(selectedSlotMeta, variant.id)}
-                    className={`w-[98px] shrink-0 rounded-2xl p-2 flex flex-col items-center gap-1.5 relative transition-all ${
+                    className={`w-[104px] sm:w-[110px] shrink-0 rounded-2xl p-2.5 flex flex-col items-center gap-1.5 relative transition-all active:scale-95 ${
                       isPreviewing
-                        ? 'border-2 border-amber-300 bg-gradient-to-b from-amber-500/20 to-purple-900/50 shadow-[0_0_16px_rgba(251,191,36,0.35)]'
+                        ? 'border-2 border-amber-300 bg-gradient-to-b from-amber-500/20 to-purple-900/55 shadow-[0_0_20px_rgba(251,191,36,0.38)]'
                         : isActive
-                          ? 'border-2 border-cyan-400 bg-gradient-to-b from-cyan-500/15 to-purple-900/45 shadow-[0_0_14px_rgba(56,225,255,0.25)]'
-                          : 'border border-white/15 bg-white/5 hover:bg-white/10'
+                          ? 'border-2 border-cyan-400 bg-gradient-to-b from-cyan-500/18 to-purple-900/50 shadow-[0_0_16px_rgba(56,225,255,0.28)]'
+                          : 'border border-white/15 bg-white/[0.06] hover:bg-white/[0.11] hover:border-white/30'
                     }`}
                   >
                     {isPreviewing && (
@@ -2560,12 +2561,12 @@ export const HomeRoomView: React.FC = () => {
                       </span>
                     )}
 
-                    <div className="w-full h-14 flex items-center justify-center overflow-hidden">
+                    <div className="w-full h-14 flex items-center justify-center overflow-hidden rounded-xl bg-[radial-gradient(circle_at_50%_65%,rgba(168,85,247,0.22),transparent_72%)]">
                       {thumb ? (
                         <img
                           src={thumb}
                           alt={variant.label}
-                          className="w-full h-full object-contain drop-shadow-[0_4px_8px_rgba(0,0,0,0.45)]"
+                          className="w-full h-full object-contain drop-shadow-[0_4px_10px_rgba(0,0,0,0.5)]"
                           draggable={false}
                         />
                       ) : (
@@ -2578,7 +2579,7 @@ export const HomeRoomView: React.FC = () => {
                       )}
                     </div>
 
-                    <span className="text-[10.5px] font-bold text-white truncate w-full text-center leading-tight">
+                    <span className="text-[11px] font-bold text-white truncate w-full text-center leading-tight">
                       {variant.label}
                     </span>
 
@@ -2600,9 +2601,14 @@ export const HomeRoomView: React.FC = () => {
               })}
             </div>
             {selectedVariants.length > 3 && (
-              <div className="pointer-events-none absolute right-0 top-0 bottom-0 w-7 bg-gradient-to-l from-[#19112A]/90 to-transparent flex items-center justify-end pr-0.5">
-                <ChevronDown className="w-4 h-4 -rotate-90 text-white/75" />
-              </div>
+              <button
+                type="button"
+                onClick={() => slotScrollRef.current?.scrollBy({ left: 160, behavior: 'smooth' })}
+                className="absolute right-0 top-1/2 -translate-y-1/2 w-7 h-10 rounded-l-xl bg-[#19112A]/90 border border-r-0 border-white/20 flex items-center justify-center text-white/85 hover:text-white shadow-lg"
+                title="Scroll more"
+              >
+                <ChevronDown className="w-4 h-4 -rotate-90" />
+              </button>
             )}
           </div>
 
