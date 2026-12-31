@@ -2244,7 +2244,7 @@ export const HomeRoomView: React.FC = () => {
       {/* Bottom Controls: Hidden in Character Editor or when a slot is clicked */}
       {!showDressModal && !selectedSlotMeta && (
       <div className="fixed bottom-4 inset-x-3 sm:inset-x-5 z-20 flex items-end justify-between pointer-events-none">
-        <div className="flex items-end gap-2.5 pointer-events-auto">
+        <div className="pointer-events-auto">
           <VirtualJoystick
             label="LOOK"
             icon={<Eye className="w-4 h-4 text-white" />}
@@ -2254,20 +2254,31 @@ export const HomeRoomView: React.FC = () => {
               inputStateRef.current.lookPitch = ny;
             }}
           />
+        </div>
 
-          <div className="flex flex-col gap-1.5 mb-2">
-            <div className="px-2.5 py-1 rounded-xl bg-[#140B24]/75 border border-white/15 backdrop-blur-md text-[10px] font-extrabold text-emerald-300 flex items-center gap-1.5 shadow-lg">
-              <Footprints className="w-3.5 h-3.5" />
-              <span>Walk</span>
-            </div>
-            <button
-              onClick={handleCycleView}
-              className="px-2.5 py-1.5 rounded-xl bg-[#140B24]/75 border border-white/20 backdrop-blur-md text-[10px] font-extrabold text-purple-100 flex items-center gap-1.5 shadow-lg hover:bg-[#1E1036]"
-            >
-              <Camera className="w-3.5 h-3.5" />
-              <span>View</span>
-            </button>
-          </div>
+        <div className="flex flex-col items-center gap-1.5 mb-2 pointer-events-auto">
+          <button
+            onClick={() => {
+              const refs = sceneRefs.current;
+              if (!refs) return;
+              setViewIndex(0);
+              refs.camState.targetPos = refs.defaultCamPos.clone();
+              refs.camState.targetYaw = refs.defaultYaw;
+              refs.camState.targetPitch = refs.defaultPitch;
+              showToast('Camera: Default View');
+            }}
+            className="px-3 py-1.5 rounded-xl bg-[#140B24]/80 border border-white/20 backdrop-blur-md text-[10px] font-extrabold text-cyan-200 flex items-center gap-1.5 shadow-lg hover:bg-[#1E1036] active:scale-95 transition-all"
+          >
+            <Camera className="w-3.5 h-3.5" />
+            <span>Default View</span>
+          </button>
+          <button
+            onClick={handleCycleView}
+            className="px-3 py-1.5 rounded-xl bg-[#140B24]/80 border border-white/20 backdrop-blur-md text-[10px] font-extrabold text-purple-100 flex items-center gap-1.5 shadow-lg hover:bg-[#1E1036] active:scale-95 transition-all"
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+            <span>Change View</span>
+          </button>
         </div>
 
         <div className="pointer-events-auto">
