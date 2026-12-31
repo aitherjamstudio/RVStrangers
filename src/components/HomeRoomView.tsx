@@ -18,6 +18,7 @@ import {
   ChevronUp,
 } from 'lucide-react';
 import { useGameStore } from '../store/useGameStore';
+import { api, API_BASE_URL } from '../services/api';
 
 type LightPresetId = 'cozy' | 'daylight' | 'neon';
 type SlotCategory = 'all_options' | 'multi' | 'seating' | 'tables' | 'decor' | 'lighting' | 'walls';
@@ -107,6 +108,9 @@ interface SlotVariant {
   color: number;
   accent?: number;
   price?: string;
+  priceCurrency?: 'NONE' | 'COINS' | 'DIAMONDS';
+  priceAmount?: number;
+  assetUrl?: string;
 }
 
 const DEFAULT_ASSIGNED_SLOTS: Record<string, string> = {
@@ -148,7 +152,17 @@ const SLOT_VARIANTS: Record<string, SlotVariant[]> = {
     { id: 'cyber_neon', label: 'Cyber Purple', emoji: '💜', color: 0x1e1b4b, accent: 0x9d50ff, price: '💎 30' },
   ],
   desk: [
-    { id: 'default_oak', label: 'Default Oak', emoji: '🪵', color: 0xc29568, price: 'Free' },
+    { id: 'default_oak', label: 'Default Oak', emoji: '🪵', color: 0xc29568, price: 'Free', priceCurrency: 'NONE', priceAmount: 0 },
+    {
+      id: 'card_table_1',
+      label: 'Card Table 1',
+      emoji: '🃏',
+      color: 0xc29568,
+      price: '🪙 100',
+      priceCurrency: 'COINS',
+      priceAmount: 100,
+      assetUrl: '/api/room-assets/table/card_table_1.glb',
+    },
     { id: 'table_2p', label: '2P Round Oak', emoji: '🪵', color: 0xa67c52, price: '🪙 250' },
     { id: 'table_4p', label: '4P Square Slate', emoji: '⬛', color: 0x334155, price: '🪙 400' },
     { id: 'table_8p', label: '8P Grand Lounge', emoji: '👑', color: 0x6d3b8e, price: '💎 30' },
@@ -542,12 +556,18 @@ function createVariantMesh(slot: SlotMeta, variant: SlotVariant): THREE.Group {
 }
 
 export const HomeRoomView: React.FC = () => {
-  const { setScreen, showToast } = useGameStore();
+  const { setScreen, showToast, token, isGuest } = useGameStore();
   const mountRef = useRef<HTMLDivElement>(null);
   const charLoadSeqRef = useRef(0);
+  const roomModelCacheRef = useRef<Map<string, THREE.Object3D>>(new Map());
+  const loadingModelUrlsRef = useRef<Set<string>>(new Set());
 
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [ownedRoomItems, setOwnedRoomItems] = useState<Set<string>>(new Set());
+  const [dbRoomItemsBySlot, setDbRoomItemsBySlot] = useState<Record<string, SlotVariant[]>>({});
+  const [buyingItemId, setBuyingItemId] = useState<string | null>(null);
+  const [modelLoadTick, setModelLoadTick] = useState(0);
   const [showEditor, setShowEditor] = useState(true);
   const [showSlotRings, setShowSlotRings] = useState(true);
   const [activeCategory, setActiveCategory] = useState<SlotCategory>('all_options');
@@ -1458,10 +1478,46 @@ export const HomeRoomView: React.FC = () => {
       if (!variantId) return;
       if (slot.name === 'SLOT_ceiling_light_01' && variantId === 'default_pendant') return;
       if (slot.name === 'SLOT_center_desk_01' && variantId === 'default_oak') return;
-      const variants = SLOT_VARIANTS[slot.variantGroup] || [];
+      const variants = [
+        ...(SLOT_VARIANTS[slot.variantGroup] || []),
+        ...(dbRoomItemsBySlot[slot.name] || []).filter(
+          (dv) => !(SLOT_VARIANTS[slot.variantGroup] || []).some((sv) => sv.id === dv.id)
+        ),
+      ];
       const variant = variants.find((v) => v.id === variantId) || variants[0];
       if (!variant) return;
-      const mesh = createVariantMesh(slot, variant);
+
+      let mesh: THREE.Object3D;
+      if (variant.assetUrl) {
+        const fullUrl = variant.assetUrl.startsWith('http')
+          ? variant.assetUrl
+          : `${API_BASE_URL}${variant.assetUrl}`;
+        const cached = roomModelCacheRef.current.get(fullUrl);
+        if (cached) {
+          mesh = cached.clone(true);
+        } else {
+          if (!loadingModelUrlsRef.current.has(fullUrl)) {
+            loadingModelUrlsRef.current.add(fullUrl);
+            new GLTFLoader().load(
+              fullUrl,
+              (gltf) => {
+                loadingModelUrlsRef.current.delete(fullUrl);
+                roomModelCacheRef.current.set(fullUrl, gltf.scene);
+                setModelLoadTick((t) => t + 1);
+              },
+              undefined,
+              () => {
+                loadingModelUrlsRef.current.delete(fullUrl);
+                showToast(`Could not load ${variant.label}`);
+              }
+            );
+          }
+          mesh = createVariantMesh(slot, variant);
+        }
+      } else {
+        mesh = createVariantMesh(slot, variant);
+      }
+
       mesh.position.copy(slot.worldPos);
       mesh.quaternion.copy(slot.worldQuat);
       mesh.userData.isTableSlot = slot.name === 'SLOT_center_desk_01' || slot.name === 'SLOT_multi_table_01';
@@ -1510,7 +1566,52 @@ export const HomeRoomView: React.FC = () => {
         refs.alexGroup.position.z = getCharacterZForAnim(b, activeExtAnim);
       }
     }
-  }, [assignedBySlot, lightColorId, slotsMeta, activeExtAnim]);
+  }, [assignedBySlot, lightColorId, slotsMeta, activeExtAnim, dbRoomItemsBySlot, modelLoadTick]);
+
+  // Fetch DB room items, owned items, and saved loadout from rvstrangers-room
+  useEffect(() => {
+    let cancelled = false;
+    api.getRoomItems(token).then((res) => {
+      if (cancelled || !res?.success) return;
+      if (Array.isArray(res.ownedItemIds)) {
+        setOwnedRoomItems(new Set(res.ownedItemIds));
+      }
+      if (Array.isArray(res.items)) {
+        const grouped: Record<string, SlotVariant[]> = {};
+        res.items.forEach((it: any) => {
+          if (it.target_type !== 'ROOM_SLOT') return;
+          const price =
+            it.is_default === 1 || it.price_currency === 'NONE' || it.price_amount <= 0
+              ? 'Free'
+              : it.price_currency === 'DIAMONDS'
+                ? `💎 ${it.price_amount}`
+                : `🪙 ${it.price_amount}`;
+          const v: SlotVariant = {
+            id: it.id,
+            label: it.name,
+            emoji: '🃏',
+            color: it.color_hex ? parseInt(String(it.color_hex).replace('#', ''), 16) : 0xc29568,
+            price,
+            priceCurrency: it.price_currency,
+            priceAmount: it.price_amount,
+            assetUrl: it.asset_url || undefined,
+          };
+          grouped[it.slot_key] = grouped[it.slot_key] || [];
+          grouped[it.slot_key].push(v);
+        });
+        setDbRoomItemsBySlot(grouped);
+      }
+      if (res.loadout?.slots && typeof res.loadout.slots === 'object') {
+        setAssignedBySlot((prev) => ({ ...prev, ...res.loadout.slots }));
+      }
+      if (res.loadout?.lightColorId) {
+        setLightColorId(res.loadout.lightColorId);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [token]);
 
   // Hide the center table temporarily while inspecting Shoes in Edit Outfits
   useEffect(() => {
@@ -1576,10 +1677,53 @@ export const HomeRoomView: React.FC = () => {
     }
   }, [selectedSlot]);
 
-  const handleAssignVariant = (slot: SlotMeta, variantId: string) => {
-    setAssignedBySlot((prev) => ({ ...prev, [slot.name]: variantId }));
-    const label = SLOT_VARIANTS[slot.variantGroup]?.find((v) => v.id === variantId)?.label || variantId;
-    showToast(`${slot.label}: ${label}`);
+  const getSlotVariants = (slot: SlotMeta | undefined): SlotVariant[] => {
+    if (!slot) return [];
+    const base = SLOT_VARIANTS[slot.variantGroup] || [];
+    const dbExtra = dbRoomItemsBySlot[slot.name] || [];
+    const merged = base.map((bv) => dbExtra.find((dv) => dv.id === bv.id) || bv);
+    dbExtra.forEach((dv) => {
+      if (!merged.some((m) => m.id === dv.id)) merged.push(dv);
+    });
+    return merged;
+  };
+
+  const handleAssignVariant = async (slot: SlotMeta, variantId: string) => {
+    const variants = getSlotVariants(slot);
+    const variant = variants.find((v) => v.id === variantId);
+
+    // If this is a real DB-backed paid item not yet owned, purchase it via backend API
+    if (
+      variant &&
+      variant.assetUrl &&
+      variant.priceAmount &&
+      variant.priceAmount > 0 &&
+      !ownedRoomItems.has(variant.id)
+    ) {
+      if (!token || isGuest) {
+        showToast('Sign in with Google to buy room items!');
+        return;
+      }
+      if (buyingItemId) return;
+      setBuyingItemId(variant.id);
+      const res = await api.purchaseRoomItem(variant.id, token);
+      setBuyingItemId(null);
+      if (!res?.success) {
+        showToast(res?.error || 'Could not purchase item');
+        return;
+      }
+      useGameStore.setState({ coins: res.coins, diamonds: res.diamonds });
+      setOwnedRoomItems((prev) => new Set(prev).add(variant.id));
+      showToast(res.message || `Purchased ${variant.label}!`);
+    } else {
+      showToast(`${slot.label}: ${variant?.label || variantId}`);
+    }
+
+    const nextSlots = { ...assignedBySlot, [slot.name]: variantId };
+    setAssignedBySlot(nextSlots);
+    if (token && !isGuest) {
+      api.saveRoomLoadout(nextSlots, lightColorId, token);
+    }
   };
 
   const handleClearSlot = (slot: SlotMeta) => {
@@ -1592,7 +1736,7 @@ export const HomeRoomView: React.FC = () => {
   };
 
   const handleCycleVariant = (slot: SlotMeta) => {
-    const variants = SLOT_VARIANTS[slot.variantGroup] || [];
+    const variants = getSlotVariants(slot);
     if (variants.length === 0) return;
     const current = assignedBySlot[slot.name];
     const idx = variants.findIndex((v) => v.id === current);
@@ -1912,7 +2056,7 @@ export const HomeRoomView: React.FC = () => {
 
   const selectedSlotMeta = slotsMeta.find((s) => s.name === selectedSlot);
   const selectedAssignedId = selectedSlotMeta ? assignedBySlot[selectedSlotMeta.name] : undefined;
-  const selectedVariants = selectedSlotMeta ? SLOT_VARIANTS[selectedSlotMeta.variantGroup] || [] : [];
+  const selectedVariants = getSlotVariants(selectedSlotMeta);
   const rawBase = import.meta.env.BASE_URL || './';
   const baseUrl = rawBase.endsWith('/') ? rawBase : `${rawBase}/`;
 
@@ -2178,13 +2322,21 @@ export const HomeRoomView: React.FC = () => {
             </div>
           </div>
 
-          {/* Variant Selector Pills (with Paid / Free tags) */}
+          {/* Variant Selector Pills (with Paid / Owned / Free tags) */}
           <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
             {selectedVariants.map((variant) => {
               const active = selectedAssignedId === variant.id;
+              const isOwned = ownedRoomItems.has(variant.id);
+              const isBuying = buyingItemId === variant.id;
+              const badgeText = isBuying
+                ? 'Buying...'
+                : isOwned
+                  ? 'Owned'
+                  : variant.price;
               return (
                 <button
                   key={variant.id}
+                  disabled={buyingItemId !== null}
                   onClick={() => handleAssignVariant(selectedSlotMeta, variant.id)}
                   className={`px-2.5 py-1 rounded-xl text-[10px] font-bold flex items-center gap-1.5 whitespace-nowrap border transition-all ${
                     active
@@ -2194,9 +2346,13 @@ export const HomeRoomView: React.FC = () => {
                 >
                   <span>{variant.emoji}</span>
                   <span>{variant.label}</span>
-                  {variant.price && (
-                    <span className="px-1.5 py-0.5 rounded-full bg-black/30 text-[8.5px] font-extrabold text-amber-300">
-                      {variant.price}
+                  {badgeText && (
+                    <span
+                      className={`px-1.5 py-0.5 rounded-full bg-black/30 text-[8.5px] font-extrabold ${
+                        isOwned ? 'text-emerald-300' : 'text-amber-300'
+                      }`}
+                    >
+                      {badgeText}
                     </span>
                   )}
                 </button>

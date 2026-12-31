@@ -22,6 +22,11 @@ binding = "MESSAGES_DB"
 database_name = "rvstrangers-messages"
 database_id = "37a90af8-3000-42e1-aaf5-d5fed1ba712c"
 
+[[d1_databases]]
+binding = "ROOM_DB"
+database_name = "rvstrangers-room"
+database_id = "1686e103-0969-4697-8659-7f3d7606b092"
+
 [assets]
 directory = "../dist"
 binding = "STATIC_ASSETS"
@@ -34,6 +39,10 @@ bucket_name = "rvstrangers-assets"
 [[r2_buckets]]
 binding = "QUESTIONS"
 bucket_name = "questions"
+
+[[r2_buckets]]
+binding = "ROOM_ASSETS"
+bucket_name = "room"
 
 [triggers]
 crons = ["0 3 * * *"]

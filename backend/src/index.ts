@@ -7,9 +7,11 @@ export interface Env {
   DB: D1Database;          // rvstrangers-db: profiles, wallet_balances, wallet_transactions, friendships, user_reports
   CARDS_DB: D1Database;    // rvstrangers-cards: decks, cards, card_translations, deck_ownership
   MESSAGES_DB: D1Database; // rvstrangers-messages: private_messages
+  ROOM_DB: D1Database;     // rvstrangers-room: room_items, user_owned_items, user_room_loadouts, user_character_loadouts
   STATIC_ASSETS?: Fetcher; // Cloudflare Workers Static Assets (Frontend React PWA)
   ASSETS: R2Bucket;        // rvstrangers-assets: textures, 3D assets
   QUESTIONS: R2Bucket;     // questions: single-file JSON deck bundles with translations
+  ROOM_ASSETS: R2Bucket;   // room: 3D room tables, chairs, textures
   JWT_SECRET?: string;
   GOOGLE_CLIENT_SECRET?: string;
   GOOGLE_CLIENT_ID?: string;
@@ -2170,6 +2172,165 @@ export default {
       }
 
       // ========================================================
+      // ROOM CUSTOMIZATION & ASSETS (rvstrangers-room D1 + room R2)
+      // ========================================================
+
+      // GET /api/room/items
+      if (url.pathname === '/api/room/items' && method === 'GET') {
+        const roomDb = env.ROOM_DB;
+        if (!roomDb) return jsonResponse({ success: true, items: [], ownedItemIds: [], loadout: null });
+
+        const { results: items } = await roomDb
+          .prepare('SELECT * FROM room_items WHERE is_active = 1 ORDER BY is_default DESC, price_amount ASC, name ASC')
+          .all();
+
+        let ownedItemIds: string[] = [];
+        let loadout: any = null;
+        const auth = await authenticateRequest(request, env);
+        if (auth && !auth.is_guest) {
+          const { results: owned } = await roomDb
+            .prepare('SELECT item_id FROM user_owned_items WHERE user_id = ?')
+            .bind(auth.sub)
+            .all();
+          ownedItemIds = (owned || []).map((r: any) => r.item_id);
+          const row: any = await roomDb
+            .prepare('SELECT room_id, slots_json, light_color_id FROM user_room_loadouts WHERE user_id = ?')
+            .bind(auth.sub)
+            .first();
+          if (row) {
+            loadout = {
+              roomId: row.room_id,
+              slots: JSON.parse(row.slots_json || '{}'),
+              lightColorId: row.light_color_id || 'warm_amber',
+            };
+          }
+        }
+
+        return jsonResponse({ success: true, items: items || [], ownedItemIds, loadout });
+      }
+
+      // POST /api/room/purchase
+      if (url.pathname === '/api/room/purchase' && method === 'POST') {
+        const auth = await authenticateRequest(request, env);
+        if (!auth) return errorResponse('Unauthorized', 401);
+        if (auth.is_guest) {
+          return errorResponse('Sign in with Google to buy room items.', 403);
+        }
+        const roomDb = env.ROOM_DB;
+        if (!roomDb) return errorResponse('Room database unavailable', 503);
+
+        const body: any = await request.json().catch(() => ({}));
+        const itemId = typeof body?.itemId === 'string' ? body.itemId.trim() : '';
+        if (!itemId) return errorResponse('itemId is required', 400);
+
+        const item: any = await roomDb
+          .prepare('SELECT * FROM room_items WHERE id = ? AND is_active = 1')
+          .bind(itemId)
+          .first();
+        if (!item) return errorResponse('Room item not found', 404);
+
+        const existingOwn = await roomDb
+          .prepare('SELECT 1 FROM user_owned_items WHERE user_id = ? AND item_id = ?')
+          .bind(auth.sub, itemId)
+          .first();
+        const wallet: any = await env.DB.prepare('SELECT coins, diamonds FROM wallet_balances WHERE user_id = ?')
+          .bind(auth.sub)
+          .first();
+        if (!wallet) return errorResponse('Wallet not found', 404);
+
+        if (existingOwn || item.is_default === 1 || item.price_currency === 'NONE' || item.price_amount <= 0) {
+          await roomDb
+            .prepare('INSERT OR IGNORE INTO user_owned_items (user_id, item_id) VALUES (?, ?)')
+            .bind(auth.sub, itemId)
+            .run();
+          return jsonResponse({
+            success: true,
+            alreadyOwned: !!existingOwn,
+            itemId,
+            coins: wallet.coins,
+            diamonds: wallet.diamonds,
+          });
+        }
+
+        if (item.price_currency === 'COINS') {
+          if (wallet.coins < item.price_amount) {
+            return errorResponse(`Insufficient coins. Need ${item.price_amount}, have ${wallet.coins}`, 400);
+          }
+          const updatedCoins = wallet.coins - item.price_amount;
+          await env.DB.batch([
+            env.DB.prepare('UPDATE wallet_balances SET coins = ?, updated_at = datetime("now") WHERE user_id = ?').bind(updatedCoins, auth.sub),
+            env.DB.prepare(
+              'INSERT INTO wallet_transactions (id, user_id, currency, amount_change, balance_after, tx_type, idempotency_key) VALUES (?, ?, ?, ?, ?, ?, ?)'
+            ).bind(crypto.randomUUID(), auth.sub, 'COINS', -item.price_amount, updatedCoins, 'ROOM_ITEM_PURCHASE', `room_${item.id}_${auth.sub}`)
+          ]);
+          await roomDb
+            .prepare('INSERT OR IGNORE INTO user_owned_items (user_id, item_id) VALUES (?, ?)')
+            .bind(auth.sub, item.id)
+            .run();
+          return jsonResponse({
+            success: true,
+            itemId: item.id,
+            message: `Purchased ${item.name} for ${item.price_amount} Coins!`,
+            coins: updatedCoins,
+            diamonds: wallet.diamonds,
+          });
+        }
+
+        if (item.price_currency === 'DIAMONDS') {
+          if (wallet.diamonds < item.price_amount) {
+            return errorResponse(`Insufficient diamonds. Need ${item.price_amount}, have ${wallet.diamonds}`, 400);
+          }
+          const updatedDiamonds = wallet.diamonds - item.price_amount;
+          await env.DB.batch([
+            env.DB.prepare('UPDATE wallet_balances SET diamonds = ?, updated_at = datetime("now") WHERE user_id = ?').bind(updatedDiamonds, auth.sub),
+            env.DB.prepare(
+              'INSERT INTO wallet_transactions (id, user_id, currency, amount_change, balance_after, tx_type, idempotency_key) VALUES (?, ?, ?, ?, ?, ?, ?)'
+            ).bind(crypto.randomUUID(), auth.sub, 'DIAMONDS', -item.price_amount, updatedDiamonds, 'ROOM_ITEM_PURCHASE', `room_${item.id}_${auth.sub}`)
+          ]);
+          await roomDb
+            .prepare('INSERT OR IGNORE INTO user_owned_items (user_id, item_id) VALUES (?, ?)')
+            .bind(auth.sub, item.id)
+            .run();
+          return jsonResponse({
+            success: true,
+            itemId: item.id,
+            message: `Purchased ${item.name} for ${item.price_amount} Diamonds!`,
+            coins: wallet.coins,
+            diamonds: updatedDiamonds,
+          });
+        }
+
+        return errorResponse('Unsupported currency', 400);
+      }
+
+      // POST /api/room/loadout
+      if (url.pathname === '/api/room/loadout' && method === 'POST') {
+        const auth = await authenticateRequest(request, env);
+        if (!auth) return errorResponse('Unauthorized', 401);
+        if (auth.is_guest) return jsonResponse({ success: true, savedLocalOnly: true });
+        const roomDb = env.ROOM_DB;
+        if (!roomDb) return errorResponse('Room database unavailable', 503);
+
+        const body: any = await request.json().catch(() => ({}));
+        const slots = body?.slots && typeof body.slots === 'object' ? body.slots : {};
+        const lightColorId = typeof body?.lightColorId === 'string' ? body.lightColorId : 'warm_amber';
+
+        await roomDb
+          .prepare(
+            `INSERT INTO user_room_loadouts (user_id, room_id, slots_json, light_color_id, updated_at)
+             VALUES (?, 'default_room', ?, ?, datetime('now'))
+             ON CONFLICT(user_id) DO UPDATE SET
+               slots_json = excluded.slots_json,
+               light_color_id = excluded.light_color_id,
+               updated_at = datetime('now')`
+          )
+          .bind(auth.sub, JSON.stringify(slots), lightColorId)
+          .run();
+
+        return jsonResponse({ success: true });
+      }
+
+      // ========================================================
       // SOCIAL & FRIENDS (rvstrangers-db D1)
       // ========================================================
 
@@ -2270,6 +2431,25 @@ export default {
       // ========================================================
       // CLOUDFLARE R2 ASSETS HANDLER
       // ========================================================
+      if (url.pathname.startsWith('/api/room-assets/')) {
+        const key = url.pathname.replace('/api/room-assets/', '');
+        if (env.ROOM_ASSETS) {
+          const object = await env.ROOM_ASSETS.get(key);
+          if (object) {
+            const headers = new Headers();
+            object.writeHttpMetadata(headers);
+            if (key.toLowerCase().endsWith('.glb') && !headers.get('content-type')) {
+              headers.set('Content-Type', 'model/gltf-binary');
+            }
+            headers.set('etag', object.httpEtag);
+            headers.set('Cache-Control', 'public, max-age=31536000, immutable');
+            Object.entries(corsHeaders).forEach(([k, v]) => headers.set(k, v));
+            return new Response(object.body, { headers });
+          }
+        }
+        return errorResponse('Room asset not found in R2 bucket', 404);
+      }
+
       if (url.pathname.startsWith('/api/assets/')) {
         const key = url.pathname.replace('/api/assets/', '');
         if (env.ASSETS) {

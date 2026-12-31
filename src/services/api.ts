@@ -3,7 +3,7 @@
 // Connects React Frontend to Cloudflare Workers & D1 Edge API
 // ========================================================
 
-const API_BASE_URL = (import.meta as any).env?.VITE_API_BASE_URL || 'https://worker.aitherjamstudio.workers.dev';
+export const API_BASE_URL = (import.meta as any).env?.VITE_API_BASE_URL || 'https://worker.aitherjamstudio.workers.dev';
 
 export interface ApiUser {
   id: string;
@@ -291,6 +291,44 @@ class ApiService {
     } catch {
       const clean = username.trim().replace(/^@+/, '');
       return { valid: /^[a-zA-Z0-9_]{3,25}$/.test(clean), available: true };
+    }
+  }
+
+  // --- Room Customization & Purchases ---
+  async getRoomItems(token?: string | null) {
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/room/items`, {
+        headers: this.getHeaders(token),
+      });
+      return await res.json();
+    } catch {
+      return { success: false, items: [], ownedItemIds: [], loadout: null };
+    }
+  }
+
+  async purchaseRoomItem(itemId: string, token: string) {
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/room/purchase`, {
+        method: 'POST',
+        headers: this.getHeaders(token),
+        body: JSON.stringify({ itemId }),
+      });
+      return await res.json();
+    } catch (err: any) {
+      return { success: false, error: err.message };
+    }
+  }
+
+  async saveRoomLoadout(slots: Record<string, string>, lightColorId: string, token: string) {
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/room/loadout`, {
+        method: 'POST',
+        headers: this.getHeaders(token),
+        body: JSON.stringify({ slots, lightColorId }),
+      });
+      return await res.json();
+    } catch (err: any) {
+      return { success: false, error: err.message };
     }
   }
 }
