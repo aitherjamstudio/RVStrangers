@@ -125,6 +125,7 @@ const DEFAULT_ASSIGNED_SLOTS: Record<string, string> = {
   SLOT_fireplace: 'default_fire',
   SLOT_window_view: 'default_garden',
   SLOT_walls: 'default_plaster',
+  SLOT_center_mat: 'default_mat',
 };
 
 const LIGHT_COLOR_OPTIONS: { id: string; label: string; color: number; price: string }[] = [
@@ -226,6 +227,15 @@ const SLOT_VARIANTS: Record<string, SlotVariant[]> = {
     { id: 'abstract', label: 'Abstract Art', emoji: '🖼️', color: 0xdfd3c3, accent: 0xb6895b, price: '🪙 140' },
     { id: 'neon_art', label: 'Neon Canvas', emoji: '🟣', color: 0x9d50ff, accent: 0x18181b, price: '💎 15' },
     { id: 'mirror', label: 'Modern Mirror', emoji: '🪞', color: 0xcbd5e1, accent: 0xc79f56, price: '🪙 200' },
+  ],
+  center_mat: [
+    { id: 'default_mat', label: 'Default Sand', emoji: '🧶', color: 0xc9bfa8, price: 'Free' },
+    { id: 'soft_cream', label: 'Soft Cream', emoji: '🤍', color: 0xf4efe6, price: '🪙 120' },
+    { id: 'warm_terracotta', label: 'Terracotta', emoji: '🧡', color: 0xd98a6c, price: '🪙 150' },
+    { id: 'sage_mist', label: 'Sage Mist', emoji: '🌿', color: 0xa7bca9, price: '🪙 150' },
+    { id: 'charcoal_weave', label: 'Charcoal', emoji: '🖤', color: 0x4b5563, price: '🪙 180' },
+    { id: 'midnight_navy', label: 'Midnight Navy', emoji: '💙', color: 0x3b5998, price: '💎 15' },
+    { id: 'royal_plum', label: 'Royal Plum', emoji: '💜', color: 0x6d3b8e, price: '💎 20' },
   ],
 };
 
@@ -430,6 +440,7 @@ function classifySlot(slotName: string): {
   if (n.includes('curtain')) return { label: 'Curtain Color', category: 'walls', variantGroup: 'curtains', emoji: '🪟', anchorType: 'wall' };
   if (n.includes('window_view')) return { label: 'Window View', category: 'walls', variantGroup: 'window_view', emoji: '🌄', anchorType: 'wall' };
   if (n.includes('slot_walls')) return { label: 'Wall Color', category: 'walls', variantGroup: 'walls_color', emoji: '🎨', anchorType: 'wall' };
+  if (n.includes('center_mat')) return { label: 'Room Mat', category: 'decor', variantGroup: 'center_mat', emoji: '🧶', anchorType: 'floor' };
   if (n.includes('lamp')) return { label: `Floor Lamp ${slotName.slice(-2)}`, category: 'lighting', variantGroup: 'lighting', emoji: '💡', anchorType: 'floor' };
   if (n.includes('wall_art')) return { label: `Wall Art ${slotName.slice(-2)}`, category: 'walls', variantGroup: 'walls', emoji: '🖼️', anchorType: 'wall' };
   return { label: slotName.replace(/^SLOT_/, ''), category: 'decor', variantGroup: 'decor', emoji: '📦', anchorType: 'floor' };
@@ -644,6 +655,7 @@ export const HomeRoomView: React.FC = () => {
     downlightMaterials: THREE.MeshStandardMaterial[];
     wallMaterials: THREE.MeshStandardMaterial[];
     curtainMaterials: THREE.MeshStandardMaterial[];
+    matMaterials: { mat: THREE.MeshStandardMaterial; defaultHex: number }[];
     fireMaterials: THREE.MeshStandardMaterial[];
     fireMeshes: THREE.Mesh[];
     defaultPendantMeshes: THREE.Object3D[];
@@ -752,6 +764,7 @@ export const HomeRoomView: React.FC = () => {
     const downlightMaterials: THREE.MeshStandardMaterial[] = [];
     const wallMaterials: THREE.MeshStandardMaterial[] = [];
     const curtainMaterials: THREE.MeshStandardMaterial[] = [];
+    const matMaterials: { mat: THREE.MeshStandardMaterial; defaultHex: number }[] = [];
     const fireMaterials: THREE.MeshStandardMaterial[] = [];
     const fireMeshes: THREE.Mesh[] = [];
     const defaultPendantMeshes: THREE.Object3D[] = [];
@@ -782,6 +795,7 @@ export const HomeRoomView: React.FC = () => {
       downlightMaterials,
       wallMaterials,
       curtainMaterials,
+      matMaterials,
       fireMaterials,
       fireMeshes,
       defaultPendantMeshes,
@@ -922,6 +936,13 @@ export const HomeRoomView: React.FC = () => {
                 }
               });
             }
+            if (nameLower === 'center_mat' || mesh.parent?.name.toLowerCase() === 'center_mat') {
+              mats.forEach((m) => {
+                if (m instanceof THREE.MeshStandardMaterial && !matMaterials.some((entry) => entry.mat === m)) {
+                  matMaterials.push({ mat: m, defaultHex: m.color.getHex() });
+                }
+              });
+            }
             if (nameLower.includes('fireplace_flame')) {
               fireMeshes.push(mesh);
               mats.forEach((m) => {
@@ -1013,6 +1034,15 @@ export const HomeRoomView: React.FC = () => {
           null,
           new THREE.Vector3(tableCenter.x + tableHalfExtents.x + 0.58, matTopY, tableCenter.z)
         );
+        const matBox = centerMatObj ? new THREE.Box3().setFromObject(centerMatObj) : null;
+        const matMarkerPos = matBox
+          ? new THREE.Vector3(
+              tableCenter.x + (matBox.max.x - tableCenter.x) * 0.62,
+              matTopY,
+              tableCenter.z + (matBox.max.z - tableCenter.z) * 0.58
+            )
+          : new THREE.Vector3(tableCenter.x + 1.15, matTopY, tableCenter.z + 1.05);
+        addSyntheticSlot('SLOT_center_mat', null, matMarkerPos);
 
         setSlotsMeta(collectedSlots);
 
@@ -1448,6 +1478,13 @@ export const HomeRoomView: React.FC = () => {
       refs.wallMaterials.forEach((m) => m.color.setHex(wallVar.color));
     }
 
+    const matVar = SLOT_VARIANTS.center_mat.find((v) => v.id === effectiveSlots.SLOT_center_mat);
+    if (matVar) {
+      refs.matMaterials.forEach(({ mat, defaultHex }) => {
+        mat.color.setHex(matVar.id === 'default_mat' ? defaultHex : matVar.color);
+      });
+    }
+
     const curtainVar = SLOT_VARIANTS.curtains.find((v) => v.id === effectiveSlots.SLOT_curtains);
     if (curtainVar) {
       refs.curtainMaterials.forEach((m) => m.color.setHex(curtainVar.color));
@@ -1499,6 +1536,7 @@ export const HomeRoomView: React.FC = () => {
       'SLOT_window_view',
       'SLOT_walls',
       'SLOT_table_chairs',
+      'SLOT_center_mat',
     ]);
 
     const placedBySlot: Record<string, THREE.Object3D> = {};
@@ -2147,6 +2185,7 @@ export const HomeRoomView: React.FC = () => {
       'SLOT_fireplace',
       'SLOT_window_view',
       'SLOT_walls',
+      'SLOT_center_mat',
     ]);
     if (SKIP_3D_THUMB.has(selectedSlotMeta.name)) return;
 
