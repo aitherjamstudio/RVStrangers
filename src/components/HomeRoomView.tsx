@@ -19,6 +19,8 @@ import {
 } from 'lucide-react';
 import { useGameStore } from '../store/useGameStore';
 import { api, API_BASE_URL } from '../services/api';
+import { DiamondIcon } from './DiamondIcon';
+import { CoinIcon } from './CoinIcon';
 
 type LightPresetId = 'cozy' | 'daylight' | 'neon';
 type SlotCategory = 'all_options' | 'multi' | 'seating' | 'tables' | 'decor' | 'lighting' | 'walls';
@@ -556,7 +558,7 @@ function createVariantMesh(slot: SlotMeta, variant: SlotVariant): THREE.Group {
 }
 
 export const HomeRoomView: React.FC = () => {
-  const { setScreen, showToast, token, isGuest, coins, diamonds } = useGameStore();
+  const { setScreen, showToast, token, isGuest } = useGameStore();
   const mountRef = useRef<HTMLDivElement>(null);
   const charLoadSeqRef = useRef(0);
   const roomModelCacheRef = useRef<Map<string, THREE.Object3D>>(new Map());
@@ -2339,19 +2341,6 @@ export const HomeRoomView: React.FC = () => {
             <span className="truncate">Character</span>
           </button>
         </div>
-
-        {selectedSlotMeta && !showDressModal && (
-          <div className="flex items-center gap-2 pointer-events-auto">
-            <div className="px-3 py-1 rounded-full bg-[#120A22]/80 backdrop-blur-xl border border-amber-400/35 shadow-lg flex items-center gap-1.5 text-[11px] font-black text-amber-200">
-              <span className="w-3.5 h-3.5 rounded-full bg-gradient-to-b from-amber-300 to-amber-500 border border-amber-100/80 inline-block shadow-sm" />
-              <span>{coins.toLocaleString()}</span>
-            </div>
-            <div className="px-3 py-1 rounded-full bg-[#120A22]/80 backdrop-blur-xl border border-cyan-400/35 shadow-lg flex items-center gap-1.5 text-[11px] font-black text-cyan-200">
-              <span className="w-3 h-3 rotate-45 bg-gradient-to-br from-cyan-300 to-blue-500 border border-cyan-100/80 inline-block shadow-sm" />
-              <span>{diamonds.toLocaleString()}</span>
-            </div>
-          </div>
-        )}
       </div>
 
       {/* Top Foldable ROOM EDITOR Panel (Hidden in Character Editor or while inspecting a clicked slot) */}
@@ -2476,9 +2465,9 @@ export const HomeRoomView: React.FC = () => {
           return (
             <span className="inline-flex items-center gap-1">
               {isGem ? (
-                <span className="w-2.5 h-2.5 rotate-45 bg-gradient-to-br from-cyan-300 to-blue-500 border border-white/60 inline-block" />
+                <DiamondIcon className="w-3.5 h-3.5" />
               ) : (
-                <span className="w-2.5 h-2.5 rounded-full bg-gradient-to-b from-amber-300 to-amber-500 border border-amber-100/80 inline-block" />
+                <CoinIcon className="w-3.5 h-3.5" />
               )}
               <span>{num || priceText}</span>
             </span>
@@ -2499,26 +2488,26 @@ export const HomeRoomView: React.FC = () => {
         <div className="fixed bottom-3 sm:bottom-4 left-1/2 -translate-x-1/2 z-20 w-[95vw] max-w-xl flex flex-col gap-2 pointer-events-none">
           {/* Floating Action Strip above shelf — keeps 3D item unobstructed */}
           <div className="flex items-center justify-between gap-2 px-1 pointer-events-auto">
-            <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#120A22]/85 backdrop-blur-xl border border-white/15 shadow-lg min-w-0">
+            <div className="flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/95 backdrop-blur-xl border border-slate-200/90 shadow-[0_8px_24px_rgba(15,23,42,0.16)] min-w-0">
               <span
                 className={`w-2 h-2 rounded-full shrink-0 ${
                   selectedPreviewVariant
-                    ? 'bg-amber-400 shadow-[0_0_8px_#fbbf24]'
+                    ? 'bg-amber-500 shadow-[0_0_8px_rgba(245,158,11,0.6)]'
                     : selectedAssignedId
-                      ? 'bg-emerald-400 shadow-[0_0_8px_#34d399]'
-                      : 'bg-purple-400'
+                      ? 'bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.6)]'
+                      : 'bg-indigo-500'
                 }`}
               />
-              <span className="text-[11px] font-black text-white truncate">{selectedSlotMeta.label}</span>
+              <span className="text-[11.5px] font-extrabold text-slate-900 truncate">{selectedSlotMeta.label}</span>
               {activeVar && (
-                <span className="text-[10.5px] font-semibold text-purple-200/80 truncate hidden xs:inline">
+                <span className="text-[10.5px] font-semibold text-slate-500 truncate hidden xs:inline">
                   • {activeVar.label}
                 </span>
               )}
               {selectedAssignedId && !selectedPreviewVariant && !(selectedSlotMeta.name in DEFAULT_ASSIGNED_SLOTS) && (
                 <button
                   onClick={() => handleClearSlot(selectedSlotMeta)}
-                  className="ml-1 p-1 rounded-full bg-rose-500/20 hover:bg-rose-500/80 text-rose-200 hover:text-white transition-colors"
+                  className="ml-1 p-1 rounded-full bg-rose-50 hover:bg-rose-500 text-rose-600 hover:text-white border border-rose-200 transition-colors"
                   title="Remove item"
                 >
                   <Trash2 className="w-3 h-3" />
@@ -2531,14 +2520,14 @@ export const HomeRoomView: React.FC = () => {
                 <button
                   disabled={buyingItemId !== null}
                   onClick={() => handleBuyPreviewedVariant(selectedSlotMeta, selectedPreviewVariant)}
-                  className="px-4 py-1.5 rounded-full bg-gradient-to-b from-[#FFBE42] via-[#F97316] to-[#EA580C] hover:brightness-110 text-white text-[11px] font-black tracking-wide border border-amber-200/80 border-b-[3px] border-b-[#9A3412] shadow-[0_8px_22px_rgba(249,115,22,0.45)] flex items-center gap-1.5 active:translate-y-0.5 transition-all"
+                  className="px-4 py-1.5 rounded-full bg-gradient-to-b from-[#FFBE42] via-[#F97316] to-[#EA580C] hover:brightness-110 text-white text-[11px] font-black tracking-wide border border-amber-200/80 border-b-[3px] border-b-[#9A3412] shadow-[0_8px_22px_rgba(249,115,22,0.38)] flex items-center gap-1.5 active:translate-y-0.5 transition-all"
                 >
                   {buyingItemId === selectedPreviewVariant.id ? (
                     <span>Unlocking...</span>
                   ) : (
                     <>
                       <span>Buy &amp; Equip</span>
-                      <span className="px-1.5 py-0.5 rounded-full bg-black/25 text-[10px]">
+                      <span className="px-1.5 py-0.5 rounded-full bg-black/20 text-[10px]">
                         {renderCurrencyBadge(selectedPreviewVariant.price)}
                       </span>
                     </>
@@ -2548,9 +2537,9 @@ export const HomeRoomView: React.FC = () => {
                 selectedAssignedId && (
                   <button
                     onClick={() => handleCycleVariant(selectedSlotMeta)}
-                    className="px-3.5 py-1.5 rounded-full bg-[#120A22]/85 hover:bg-[#1E1338] text-cyan-200 text-[11px] font-extrabold border border-cyan-400/35 backdrop-blur-xl shadow-lg flex items-center gap-1.5 active:scale-95 transition-all"
+                    className="px-3.5 py-1.5 rounded-full bg-white/95 hover:bg-slate-50 text-slate-800 text-[11px] font-extrabold border border-slate-200/90 backdrop-blur-xl shadow-[0_8px_24px_rgba(15,23,42,0.16)] flex items-center gap-1.5 active:scale-95 transition-all"
                   >
-                    <RefreshCw className="w-3 h-3" />
+                    <RefreshCw className="w-3 h-3 text-indigo-600" />
                     <span>Next</span>
                   </button>
                 )
@@ -2558,7 +2547,7 @@ export const HomeRoomView: React.FC = () => {
 
               <button
                 onClick={closeSlotView}
-                className="w-8 h-8 rounded-full bg-[#120A22]/85 hover:bg-rose-500 text-white/90 hover:text-white border border-white/20 backdrop-blur-xl flex items-center justify-center shadow-lg active:scale-95 transition-all"
+                className="w-8 h-8 rounded-full bg-white/95 hover:bg-rose-500 text-slate-700 hover:text-white border border-slate-200/90 backdrop-blur-xl flex items-center justify-center shadow-[0_8px_24px_rgba(15,23,42,0.16)] active:scale-95 transition-all"
                 title="Back to Room"
               >
                 <X className="w-4 h-4" />
@@ -2566,12 +2555,12 @@ export const HomeRoomView: React.FC = () => {
             </div>
           </div>
 
-          {/* Sleek Frosted Glass Carousel Shelf */}
-          <div className="rounded-[26px] bg-gradient-to-b from-[#1A1030]/82 to-[#0D071A]/92 backdrop-blur-2xl border border-white/15 shadow-[0_24px_60px_rgba(0,0,0,0.7),inset_0_1px_0_rgba(255,255,255,0.2)] px-2.5 pt-2.5 pb-2.5 flex flex-col gap-2 pointer-events-auto">
+          {/* Clean White Studio Carousel Shelf */}
+          <div className="rounded-[26px] bg-white/95 backdrop-blur-2xl border border-white shadow-[0_20px_50px_rgba(15,23,42,0.22),0_0_0_1px_rgba(15,23,42,0.06)] px-3 pt-3 pb-3 flex flex-col gap-2 pointer-events-auto">
             {/* Compact Light Color Swatches when Ceiling Light is open */}
             {selectedSlotMeta.name === 'SLOT_ceiling_light_01' && (
-              <div className="flex items-center justify-between gap-2 px-1 pb-1 border-b border-white/10">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-purple-200/70">Bulb Tint</span>
+              <div className="flex items-center justify-between gap-2 px-1 pb-2 border-b border-slate-200/80">
+                <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">Bulb Tint</span>
                 <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
                   {LIGHT_COLOR_OPTIONS.map((lc) => {
                     const active = lightColorId === lc.id;
@@ -2584,7 +2573,7 @@ export const HomeRoomView: React.FC = () => {
                         }}
                         title={`${lc.label} (${lc.price})`}
                         className={`w-6 h-6 rounded-full border-2 transition-all shrink-0 ${
-                          active ? 'border-white scale-110 shadow-[0_0_10px_rgba(255,255,255,0.6)]' : 'border-white/30 opacity-80 hover:opacity-100'
+                          active ? 'border-indigo-500 scale-110 shadow-[0_0_10px_rgba(99,102,241,0.45)]' : 'border-slate-300 opacity-85 hover:opacity-100'
                         }`}
                         style={{ backgroundColor: `#${lc.color.toString(16).padStart(6, '0')}` }}
                       />
@@ -2595,7 +2584,7 @@ export const HomeRoomView: React.FC = () => {
             )}
 
             <div className="relative">
-              <div ref={slotScrollRef} className="flex items-stretch gap-2.5 overflow-x-auto no-scrollbar py-1.5 px-1 pr-8 scroll-smooth">
+              <div ref={slotScrollRef} className="flex items-stretch gap-2.5 overflow-x-auto no-scrollbar py-1.5 px-1 pr-9 scroll-smooth">
                 {selectedVariants.map((variant) => {
                   const isEquipped = selectedAssignedId === variant.id && !selectedPreviewId;
                   const isPreviewing = selectedPreviewId === variant.id;
@@ -2608,48 +2597,48 @@ export const HomeRoomView: React.FC = () => {
                       key={variant.id}
                       disabled={buyingItemId !== null}
                       onClick={() => handleSelectOrPreviewVariant(selectedSlotMeta, variant.id)}
-                      className={`w-[96px] sm:w-[106px] shrink-0 rounded-2xl p-2 flex flex-col items-center gap-1.5 relative transition-all duration-200 active:scale-95 ${
+                      className={`w-[98px] sm:w-[108px] shrink-0 rounded-2xl p-2 flex flex-col items-center gap-1.5 relative transition-all duration-200 active:scale-95 ${
                         isPreviewing
-                          ? '-translate-y-1.5 scale-[1.03] bg-gradient-to-b from-amber-500/22 via-[#2A1B48]/90 to-[#140B26]/95 ring-2 ring-amber-300 shadow-[0_12px_26px_rgba(251,191,36,0.35)]'
+                          ? '-translate-y-1.5 scale-[1.03] bg-gradient-to-b from-amber-50 to-white ring-2 ring-amber-400 shadow-[0_12px_26px_rgba(245,158,11,0.28)]'
                           : isEquipped
-                            ? '-translate-y-1 bg-gradient-to-b from-cyan-500/20 via-[#251842]/90 to-[#140B26]/95 ring-2 ring-cyan-400 shadow-[0_10px_24px_rgba(34,211,238,0.28)]'
-                            : 'bg-white/[0.05] hover:bg-white/[0.11] border border-white/10 hover:border-white/25'
+                            ? '-translate-y-1 bg-gradient-to-b from-cyan-50 to-white ring-2 ring-cyan-500 shadow-[0_10px_24px_rgba(6,182,212,0.22)]'
+                            : 'bg-slate-50/90 hover:bg-white border border-slate-200/90 hover:border-slate-300 shadow-sm hover:shadow-md'
                       }`}
                     >
-                      {/* Clean Spotlight 3D Stage */}
-                      <div className="w-full h-[58px] flex items-center justify-center relative overflow-hidden rounded-xl bg-[radial-gradient(ellipse_at_50%_78%,rgba(168,85,247,0.24),transparent_72%)]">
+                      {/* Clean Studio 3D Stage */}
+                      <div className="w-full h-[60px] flex items-center justify-center relative overflow-hidden rounded-xl bg-gradient-to-b from-slate-100/90 to-slate-200/50 border border-slate-200/60">
                         {thumb ? (
                           <img
                             src={thumb}
                             alt={variant.label}
-                            className={`w-full h-full object-contain drop-shadow-[0_6px_12px_rgba(0,0,0,0.6)] transition-transform duration-200 ${
+                            className={`w-full h-full object-contain drop-shadow-[0_6px_10px_rgba(15,23,42,0.22)] transition-transform duration-200 ${
                               isPreviewing || isEquipped ? 'scale-110' : ''
                             }`}
                             draggable={false}
                           />
                         ) : (
                           <div
-                            className="w-10 h-10 rounded-full border border-white/25 flex items-center justify-center shadow-inner"
-                            style={{ background: `radial-gradient(circle at 35% 35%, ${swatchHex}, #140B24)` }}
+                            className="w-10 h-10 rounded-full border border-white/80 flex items-center justify-center shadow-sm"
+                            style={{ background: `radial-gradient(circle at 35% 35%, ${swatchHex}, #334155)` }}
                           >
                             <span className="text-lg drop-shadow">{variant.emoji}</span>
                           </div>
                         )}
                       </div>
 
-                      <span className="text-[10.5px] font-bold text-white/95 truncate w-full text-center leading-tight">
+                      <span className="text-[11px] font-bold text-slate-800 truncate w-full text-center leading-tight">
                         {variant.label}
                       </span>
 
                       <div
-                        className={`w-full py-0.5 rounded-full text-[9.5px] font-black flex items-center justify-center ${
+                        className={`w-full py-0.5 rounded-full text-[10px] font-extrabold flex items-center justify-center ${
                           isDefault
-                            ? 'bg-white/10 text-purple-100/90'
+                            ? 'bg-slate-200/80 text-slate-600'
                             : isOwned
-                              ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/35'
+                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                               : String(variant.price).includes('💎')
-                                ? 'bg-cyan-500/18 text-cyan-200 border border-cyan-400/35'
-                                : 'bg-amber-500/18 text-amber-200 border border-amber-400/35'
+                                ? 'bg-sky-50 text-sky-700 border border-sky-200'
+                                : 'bg-amber-50 text-amber-800 border border-amber-200'
                         }`}
                       >
                         {isDefault ? (
@@ -2669,7 +2658,7 @@ export const HomeRoomView: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => slotScrollRef.current?.scrollBy({ left: 180, behavior: 'smooth' })}
-                  className="absolute right-0 top-1/2 -translate-y-1/2 w-7 h-12 rounded-l-xl bg-[#120A22]/90 border border-r-0 border-white/20 flex items-center justify-center text-white/85 hover:text-white shadow-lg"
+                  className="absolute right-0 top-1/2 -translate-y-1/2 w-7 h-12 rounded-l-xl bg-white/95 hover:bg-slate-50 border border-r-0 border-slate-200 flex items-center justify-center text-slate-700 hover:text-slate-900 shadow-md transition-colors"
                   title="Scroll more"
                 >
                   <ChevronDown className="w-4 h-4 -rotate-90" />
