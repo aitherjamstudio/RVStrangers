@@ -16,6 +16,8 @@ import {
   RefreshCw,
   ChevronDown,
   ChevronUp,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
 import { useGameStore } from '../store/useGameStore';
 import { api, API_BASE_URL } from '../services/api';
@@ -565,6 +567,23 @@ export const HomeRoomView: React.FC = () => {
   const loadingModelUrlsRef = useRef<Set<string>>(new Set());
   const thumbRendererRef = useRef<THREE.WebGLRenderer | null>(null);
   const slotScrollRef = useRef<HTMLDivElement>(null);
+  const [slotScrollEdges, setSlotScrollEdges] = useState<{ canLeft: boolean; canRight: boolean }>({
+    canLeft: false,
+    canRight: false,
+  });
+
+  const syncSlotScrollEdges = () => {
+    const el = slotScrollRef.current;
+    if (!el) {
+      setSlotScrollEdges({ canLeft: false, canRight: false });
+      return;
+    }
+    const maxScroll = el.scrollWidth - el.clientWidth;
+    setSlotScrollEdges({
+      canLeft: el.scrollLeft > 4,
+      canRight: maxScroll > 4 && el.scrollLeft < maxScroll - 4,
+    });
+  };
 
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -2108,6 +2127,15 @@ export const HomeRoomView: React.FC = () => {
     ? selectedVariants.find((v) => v.id === selectedPreviewId)
     : undefined;
 
+  useEffect(() => {
+    const id = requestAnimationFrame(syncSlotScrollEdges);
+    window.addEventListener('resize', syncSlotScrollEdges);
+    return () => {
+      cancelAnimationFrame(id);
+      window.removeEventListener('resize', syncSlotScrollEdges);
+    };
+  }, [selectedSlot, selectedVariants.length, showDressModal]);
+
   // Render crisp 3D thumbnails for items in the currently open slot drawer
   useEffect(() => {
     if (!selectedSlotMeta || showDressModal) return;
@@ -2360,6 +2388,13 @@ export const HomeRoomView: React.FC = () => {
               >
                 {showSlotRings ? 'Hide +' : 'Show +'}
               </button>
+              <button
+                onClick={() => setShowEditor(false)}
+                className="w-6 h-6 rounded-full bg-white/10 hover:bg-rose-500/80 text-white/85 hover:text-white border border-white/15 flex items-center justify-center transition-colors"
+                title="Close Room Editor"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
             </div>
           </div>
 
@@ -2458,18 +2493,18 @@ export const HomeRoomView: React.FC = () => {
       {/* Selected Slot Hero Changer & Buyer Dock */}
       {!showDressModal && selectedSlotMeta && (() => {
         const activeVar = selectedPreviewVariant ?? selectedVariants.find((v) => v.id === selectedAssignedId);
-        const renderCurrencyBadge = (priceText: string | undefined) => {
+        const renderCurrencyBadge = (priceText: string | undefined, large = false) => {
           if (!priceText) return null;
           const isGem = priceText.includes('💎');
           const num = priceText.replace(/[^0-9]/g, '');
           return (
             <span className="inline-flex items-center gap-1">
               {isGem ? (
-                <DiamondIcon className="w-3.5 h-3.5" />
+                <DiamondIcon className={large ? 'w-[18px] h-[18px]' : 'w-3.5 h-3.5'} />
               ) : (
-                <CoinIcon className="w-3.5 h-3.5" />
+                <CoinIcon className={large ? 'w-[18px] h-[18px]' : 'w-3.5 h-3.5'} />
               )}
-              <span>{num || priceText}</span>
+              <span className={large ? 'text-[13px] font-black leading-none' : undefined}>{num || priceText}</span>
             </span>
           );
         };
@@ -2527,8 +2562,8 @@ export const HomeRoomView: React.FC = () => {
                   ) : (
                     <>
                       <span>Buy &amp; Equip</span>
-                      <span className="px-1.5 py-0.5 rounded-full bg-black/20 text-[10px]">
-                        {renderCurrencyBadge(selectedPreviewVariant.price)}
+                      <span className="px-2 py-0.5 rounded-full bg-black/20 flex items-center">
+                        {renderCurrencyBadge(selectedPreviewVariant.price, true)}
                       </span>
                     </>
                   )}
@@ -2584,7 +2619,11 @@ export const HomeRoomView: React.FC = () => {
             )}
 
             <div className="relative">
-              <div ref={slotScrollRef} className="flex items-stretch gap-2.5 overflow-x-auto no-scrollbar py-1.5 px-1 pr-9 scroll-smooth">
+              <div
+                ref={slotScrollRef}
+                onScroll={syncSlotScrollEdges}
+                className="flex items-stretch gap-2.5 overflow-x-auto no-scrollbar py-2.5 px-1.5 scroll-smooth"
+              >
                 {selectedVariants.map((variant) => {
                   const isEquipped = selectedAssignedId === variant.id && !selectedPreviewId;
                   const isPreviewing = selectedPreviewId === variant.id;
@@ -2599,9 +2638,9 @@ export const HomeRoomView: React.FC = () => {
                       onClick={() => handleSelectOrPreviewVariant(selectedSlotMeta, variant.id)}
                       className={`w-[98px] sm:w-[108px] shrink-0 rounded-2xl p-2 flex flex-col items-center gap-1.5 relative transition-all duration-200 active:scale-95 ${
                         isPreviewing
-                          ? '-translate-y-1.5 scale-[1.03] bg-gradient-to-b from-amber-50 to-white ring-2 ring-amber-400 shadow-[0_12px_26px_rgba(245,158,11,0.28)]'
+                          ? '-translate-y-0.5 scale-[1.02] bg-gradient-to-b from-amber-50 to-white ring-2 ring-amber-400 shadow-[0_8px_20px_rgba(245,158,11,0.28)]'
                           : isEquipped
-                            ? '-translate-y-1 bg-gradient-to-b from-cyan-50 to-white ring-2 ring-cyan-500 shadow-[0_10px_24px_rgba(6,182,212,0.22)]'
+                            ? '-translate-y-0.5 bg-gradient-to-b from-cyan-50 to-white ring-2 ring-cyan-500 shadow-[0_8px_18px_rgba(6,182,212,0.22)]'
                             : 'bg-slate-50/90 hover:bg-white border border-slate-200/90 hover:border-slate-300 shadow-sm hover:shadow-md'
                       }`}
                     >
@@ -2654,14 +2693,25 @@ export const HomeRoomView: React.FC = () => {
                 })}
               </div>
 
-              {selectedVariants.length > 3 && (
+              {slotScrollEdges.canLeft && (
+                <button
+                  type="button"
+                  onClick={() => slotScrollRef.current?.scrollBy({ left: -180, behavior: 'smooth' })}
+                  className="absolute left-1 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-white/95 hover:bg-slate-50 border border-slate-200 flex items-center justify-center text-slate-700 hover:text-slate-900 shadow-md transition-all active:scale-95"
+                  title="Scroll left"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+              )}
+
+              {slotScrollEdges.canRight && (
                 <button
                   type="button"
                   onClick={() => slotScrollRef.current?.scrollBy({ left: 180, behavior: 'smooth' })}
-                  className="absolute right-0 top-1/2 -translate-y-1/2 w-7 h-12 rounded-l-xl bg-white/95 hover:bg-slate-50 border border-r-0 border-slate-200 flex items-center justify-center text-slate-700 hover:text-slate-900 shadow-md transition-colors"
-                  title="Scroll more"
+                  className="absolute right-1 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-white/95 hover:bg-slate-50 border border-slate-200 flex items-center justify-center text-slate-700 hover:text-slate-900 shadow-md transition-all active:scale-95"
+                  title="Scroll right"
                 >
-                  <ChevronDown className="w-4 h-4 -rotate-90" />
+                  <ChevronRight className="w-4 h-4" />
                 </button>
               )}
             </div>
