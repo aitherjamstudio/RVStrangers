@@ -2261,12 +2261,67 @@ export const HomeRoomView: React.FC = () => {
     );
   };
 
+  const probeChairSurface = (chairObj: THREE.Object3D, matTopY: number) => {
+    chairObj.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(chairObj);
+    const center = box.getCenter(new THREE.Vector3());
+    const chairHeight = Math.max(0.3, box.max.y - matTopY);
+    const raycaster = new THREE.Raycaster();
+
+    // 1. Raycast downward onto the seat pan (start below backrest top so we hit the seat)
+    const downDir = new THREE.Vector3(0, -1, 0);
+    const probeTopY = matTopY + chairHeight * 0.68;
+    const seatOffsets = [
+      [0, 0],
+      [-0.07, 0.04],
+      [0.07, 0.04],
+    ];
+    let seatY: number | null = null;
+    for (const [ox, oz] of seatOffsets) {
+      raycaster.set(new THREE.Vector3(center.x + ox, probeTopY, center.z + oz), downDir);
+      const hits = raycaster.intersectObject(chairObj, true);
+      for (const h of hits) {
+        if (h.point.y > matTopY + 0.14 && h.point.y < probeTopY - 0.01) {
+          if (seatY === null || h.point.y > seatY) seatY = h.point.y;
+          break;
+        }
+      }
+    }
+    const resolvedSeatY = seatY ?? (matTopY + chairHeight * 0.50);
+
+    // 2. Raycast backward (-Z) onto the front face of the backrest
+    const backDir = new THREE.Vector3(0, 0, -1);
+    const startZ = box.max.z - 0.02;
+    const backHeights = [0.14, 0.24, 0.34];
+    let backrestFrontZ: number | null = null;
+    for (const dy of backHeights) {
+      raycaster.set(new THREE.Vector3(center.x, resolvedSeatY + dy, startZ), backDir);
+      const hits = raycaster.intersectObject(chairObj, true);
+      for (const h of hits) {
+        if (h.point.z < startZ - 0.02 && h.point.z >= box.min.z - 0.02) {
+          if (backrestFrontZ === null || h.point.z > backrestFrontZ) {
+            backrestFrontZ = h.point.z;
+          }
+          break;
+        }
+      }
+    }
+
+    return {
+      box,
+      seatHeightAboveMat: Math.max(0.20, resolvedSeatY - matTopY),
+      backrestFrontZ: backrestFrontZ ?? (box.min.z + 0.06),
+    };
+  };
+
   const fitCharacterAndChairs = (animId: 'none' | ExternalAnimId) => {
     const refs = sceneRefs.current;
     if (!refs || !refs.roomBounds) return;
     const b = refs.roomBounds;
     const charModel = refs.alexGroup;
     const isSitting = animId === 'SittingLaughing' || animId === 'BreathingSittingLaughing';
+    const customChair0 = refs.placedGroup.children.find((c) => c.userData.isCustomChair);
+    const activeChair0 = customChair0 || refs.tableChairs[0];
 
     let seatScale = 1;
     if (isSitting && charModel) {
@@ -2281,13 +2336,17 @@ export const HomeRoomView: React.FC = () => {
         const hipsWorld = new THREE.Vector3();
         (hipsBone as THREE.Object3D).getWorldPosition(hipsWorld);
         const hipsHeightAboveMat = hipsWorld.y - b.matTopY;
-        const seatTargetY = THREE.MathUtils.clamp(hipsHeightAboveMat - 0.08, 0.34, 0.56);
-        seatScale = THREE.MathUtils.clamp(seatTargetY / Math.max(0.25, b.activeChairBaseSeatY), 0.72, 1.25);
+        const seatTargetY = THREE.MathUtils.clamp(hipsHeightAboveMat - 0.075, 0.34, 0.56);
+        let baseSeatY = b.activeChairBaseSeatY;
+        if (activeChair0) {
+          activeChair0.scale.setScalar(1);
+          baseSeatY = probeChairSurface(activeChair0, b.matTopY).seatHeightAboveMat;
+        }
+        seatScale = THREE.MathUtils.clamp(seatTargetY / Math.max(0.20, baseSeatY), 0.72, 1.25);
       }
     }
 
     const scaledFront = b.activeChairFrontDepth * seatScale;
-    const scaledBack = b.activeChairBackDepth * seatScale;
     const distX = b.tableHalfExtents.x + scaledFront + TABLE_KNEE_CLEARANCE;
     const distZ = b.tableHalfExtents.z + scaledFront + TABLE_KNEE_CLEARANCE;
     const offsets = [
@@ -2326,8 +2385,11 @@ export const HomeRoomView: React.FC = () => {
           hipsBone = n;
         }
       });
-      const chairZ = b.tableCenter.z - distZ;
-      const targetHipsZ = chairZ - scaledBack + Math.max(0.21, scaledBack * 0.9);
+      let targetHipsZ = b.tableCenter.z - distZ;
+      if (activeChair0) {
+        const surface = probeChairSurface(activeChair0, b.matTopY);
+        targetHipsZ = Math.min(surface.box.max.z - 0.06, surface.backrestFrontZ + 0.11);
+      }
       if (hipsBone) {
         const hipsWorld = new THREE.Vector3();
         (hipsBone as THREE.Object3D).getWorldPosition(hipsWorld);
