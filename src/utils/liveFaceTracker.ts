@@ -2,6 +2,8 @@ export interface LiveFaceState {
   pitch: number;
   yaw: number;
   roll: number;
+  eyePitch: number;
+  eyeYaw: number;
   morphs: Record<string, number>;
 }
 
@@ -99,6 +101,8 @@ export async function startLiveFaceTracker(
       pitch: 0,
       yaw: 0,
       roll: 0,
+      eyePitch: 0,
+      eyeYaw: 0,
       morphs: {
         Fcl_EYE_Close_L: 0,
         Fcl_EYE_Close_R: 0,
@@ -114,6 +118,19 @@ export async function startLiveFaceTracker(
         Fcl_MTH_Fun: 0,
         Fcl_MTH_Sorrow: 0,
       },
+    };
+
+    // Per-session auto-baseline calibration (adapts to user's phone angle, glasses, resting face)
+    let calibFrames = 0;
+    const base = {
+      pitch: 0,
+      yaw: 0,
+      roll: 0,
+      blinkL: 0.18,
+      blinkR: 0.18,
+      browUp: 0.08,
+      browDown: 0.08,
+      jawOpen: 0.02,
     };
 
     let lastDetectMs = 0;
@@ -137,9 +154,16 @@ export async function startLiveFaceTracker(
           const rawYaw = Math.atan2(-m20, sy);
           const rawRoll = sy > 1e-5 ? Math.atan2(m10, m00) : 0;
 
-          smooth.pitch = lerp(smooth.pitch, clamp(rawPitch, -0.5, 0.5), 0.35);
-          smooth.yaw = lerp(smooth.yaw, clamp(-rawYaw, -0.65, 0.65), 0.35);
-          smooth.roll = lerp(smooth.roll, clamp(-rawRoll, -0.45, 0.45), 0.35);
+          if (calibFrames < 10) {
+            const w = 1 / (calibFrames + 1);
+            base.pitch = lerp(base.pitch, clamp(rawPitch, -0.35, 0.35), w);
+            base.yaw = lerp(base.yaw, clamp(-rawYaw, -0.25, 0.25), w);
+            base.roll = lerp(base.roll, clamp(-rawRoll, -0.2, 0.2), w);
+          }
+
+          smooth.pitch = lerp(smooth.pitch, clamp(rawPitch - base.pitch, -0.5, 0.5), 0.38);
+          smooth.yaw = lerp(smooth.yaw, clamp(-rawYaw - base.yaw, -0.65, 0.65), 0.38);
+          smooth.roll = lerp(smooth.roll, clamp(-rawRoll - base.roll, -0.45, 0.45), 0.38);
         }
 
         const cats = res?.faceBlendshapes?.[0]?.categories;
@@ -160,32 +184,66 @@ export async function startLiveFaceTracker(
           const blinkR = bs.eyeBlinkRight || 0;
           const eyeWide = ((bs.eyeWideLeft || 0) + (bs.eyeWideRight || 0)) * 0.5;
 
-          // Independent Eyes, Brows, and Mouth visemes (never interfere with each other)
-          const openA = deadzone(jawOpen, 0.06, 0.36);
-          const shapeO = deadzone(mouthFunnel, 0.14, 0.52) * clamp(0.4 + openA, 0, 1);
-          const shapeU = deadzone(mouthPucker, 0.22, 0.62) * (1 - openA * 0.6);
-          const shapeE = deadzone(mouthStretch, 0.16, 0.52) * clamp(0.35 + openA, 0, 1);
-          const smileMth = deadzone(smile, 0.20, 0.62);
+          // Eye gaze (mirror-aligned: looking left/right in mirror moves avatar iris same direction)
+          const lookUp = ((bs.eyeLookUpLeft || 0) + (bs.eyeLookUpRight || 0)) * 0.5;
+          const lookDown = ((bs.eyeLookDownLeft || 0) + (bs.eyeLookDownRight || 0)) * 0.5;
+          const lookRight = ((bs.eyeLookOutLeft || 0) + (bs.eyeLookInRight || 0)) * 0.5;
+          const lookLeft = ((bs.eyeLookInLeft || 0) + (bs.eyeLookOutRight || 0)) * 0.5;
+          smooth.eyePitch = lerp(smooth.eyePitch, clamp((lookDown - lookUp) * 0.24, -0.18, 0.18), 0.48);
+          smooth.eyeYaw = lerp(smooth.eyeYaw, clamp((lookLeft - lookRight) * 0.28, -0.22, 0.22), 0.48);
+
+          // Auto-calibrate resting eye/brow/jaw baselines (use low-percentile tracking so blinks don't pollute baseline)
+          if (calibFrames < 12) {
+            base.blinkL = Math.min(base.blinkL, blinkL);
+            base.blinkR = Math.min(base.blinkR, blinkR);
+            base.browUp = Math.min(base.browUp, browUp);
+            base.browDown = Math.min(base.browDown, browDown);
+            base.jawOpen = Math.min(base.jawOpen, jawOpen);
+            calibFrames++;
+          } else {
+            // Very slow drift toward open-eye minimum in case lighting/posture shifts
+            if (blinkL < base.blinkL + 0.08) base.blinkL = lerp(base.blinkL, blinkL, 0.02);
+            if (blinkR < base.blinkR + 0.08) base.blinkR = lerp(base.blinkR, blinkR, 0.02);
+          }
+
+          // Calibrated blinks (mirror-matched: user's L -> avatar's R, user's R -> avatar's L)
+          let closeL = deadzone(blinkR - base.blinkR, 0.16, 0.48);
+          let closeR = deadzone(blinkL - base.blinkL, 0.16, 0.48);
+          // Sync normal symmetrical blinks while keeping deliberate winks independent
+          if (Math.abs(closeL - closeR) < 0.18 && closeL > 0.2 && closeR > 0.2) {
+            const avg = Math.max(closeL, closeR);
+            closeL = avg;
+            closeR = avg;
+          }
+
+          // Independent Eyes, Brows, and Mouth visemes
+          const openA = deadzone(jawOpen - base.jawOpen, 0.05, 0.34);
+          const shapeO = deadzone(mouthFunnel, 0.14, 0.50) * clamp(0.4 + openA, 0, 1);
+          const shapeU = deadzone(mouthPucker, 0.22, 0.60) * (1 - openA * 0.6);
+          const shapeE = deadzone(mouthStretch, 0.16, 0.50) * clamp(0.35 + openA, 0, 1);
+          const smileMth = deadzone(smile, 0.20, 0.60);
           const shapeI = smileMth * (1 - openA * 0.7) * 0.45;
 
           const targets: Record<string, number> = {
-            Fcl_EYE_Close_L: deadzone(blinkL, 0.34, 0.72),
-            Fcl_EYE_Close_R: deadzone(blinkR, 0.34, 0.72),
-            Fcl_EYE_Surprised: deadzone(eyeWide, 0.28, 0.68),
-            Fcl_BRW_Surprised: deadzone(browUp, 0.24, 0.65),
-            Fcl_BRW_Angry: deadzone(browDown, 0.26, 0.66),
-            Fcl_BRW_Sorrow: deadzone(frown, 0.32, 0.72) * 0.6,
+            Fcl_EYE_Close_L: closeL,
+            Fcl_EYE_Close_R: closeR,
+            Fcl_EYE_Surprised: deadzone(eyeWide, 0.20, 0.58) * (1 - Math.max(closeL, closeR)),
+            Fcl_BRW_Surprised: deadzone(browUp - base.browUp, 0.16, 0.54),
+            Fcl_BRW_Angry: deadzone(browDown - base.browDown, 0.18, 0.56),
+            Fcl_BRW_Sorrow: deadzone(frown, 0.30, 0.70) * 0.6,
             Fcl_MTH_A: clamp(openA * (1 - shapeO * 0.55) * (1 - shapeE * 0.4), 0, 1),
             Fcl_MTH_O: clamp(shapeO, 0, 1),
             Fcl_MTH_U: clamp(shapeU, 0, 1),
             Fcl_MTH_E: clamp(shapeE, 0, 1),
             Fcl_MTH_I: clamp(shapeI, 0, 1),
             Fcl_MTH_Fun: clamp(smileMth * (1 - openA * 0.5), 0, 1),
-            Fcl_MTH_Sorrow: deadzone(frown, 0.28, 0.68) * (1 - openA * 0.6),
+            Fcl_MTH_Sorrow: deadzone(frown, 0.26, 0.66) * (1 - openA * 0.6),
           };
           for (const key of Object.keys(smooth.morphs)) {
+            const isEye = key.startsWith('Fcl_EYE_Close');
             const isMouth = key.startsWith('Fcl_MTH_');
-            smooth.morphs[key] = lerp(smooth.morphs[key], targets[key] ?? 0, isMouth ? 0.70 : 0.48);
+            const speed = isEye ? 0.80 : isMouth ? 0.70 : 0.52;
+            smooth.morphs[key] = lerp(smooth.morphs[key], targets[key] ?? 0, speed);
           }
         }
 
@@ -193,6 +251,8 @@ export async function startLiveFaceTracker(
           pitch: smooth.pitch,
           yaw: smooth.yaw,
           roll: smooth.roll,
+          eyePitch: smooth.eyePitch,
+          eyeYaw: smooth.eyeYaw,
           morphs: { ...smooth.morphs },
         });
       } catch {

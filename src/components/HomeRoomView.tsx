@@ -653,7 +653,7 @@ export const HomeRoomView: React.FC = () => {
   const liveStopRef = useRef<(() => void) | null>(null);
   const liveFaceRef = useRef<{ active: boolean; state: LiveFaceState }>({
     active: false,
-    state: { pitch: 0, yaw: 0, roll: 0, morphs: {} },
+    state: { pitch: 0, yaw: 0, roll: 0, eyePitch: 0, eyeYaw: 0, morphs: {} },
   });
   const [loadError, setLoadError] = useState<string | null>(null);
   const [ownedRoomItems, setOwnedRoomItems] = useState<Set<string>>(new Set());
@@ -1397,6 +1397,13 @@ export const HomeRoomView: React.FC = () => {
           );
           neckBone.quaternion.multiply(qNeck);
         }
+        const qEye = new THREE.Quaternion().setFromEuler(
+          new THREE.Euler(lf.eyePitch, lf.eyeYaw, 0, 'YXZ')
+        );
+        const lEye = sceneRefs.current.alexGroup.getObjectByName('J_Adj_L_FaceEye');
+        if (lEye) lEye.quaternion.copy(qEye);
+        const rEye = sceneRefs.current.alexGroup.getObjectByName('J_Adj_R_FaceEye');
+        if (rEye) rEye.quaternion.copy(qEye);
       }
 
       renderer.render(scene, camera);
