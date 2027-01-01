@@ -161,12 +161,7 @@ const SLOT_VARIANTS: Record<string, SlotVariant[]> = {
     { id: 'off', label: 'Fire Off', emoji: '🌑', color: 0x1e1b2e, price: 'Free' },
   ],
   curtains: [
-    { id: 'default_charcoal', label: 'Default Charcoal', emoji: '🪟', color: 0xffffff, price: 'Free' },
-    { id: 'warm_beige', label: 'Warm Beige', emoji: '🤎', color: 0xe8d5c4, price: '🪙 120' },
-    { id: 'velvet_navy', label: 'Velvet Navy', emoji: '💙', color: 0x3b5998, price: '🪙 150' },
-    { id: 'emerald', label: 'Emerald', emoji: '💚', color: 0x348c6b, price: '🪙 180' },
-    { id: 'burgundy', label: 'Burgundy', emoji: '❤️', color: 0x9b3b4e, price: '🪙 180' },
-    { id: 'dusty_rose', label: 'Dusty Rose', emoji: '🩷', color: 0xe5a9b8, price: '🪙 150' },
+    { id: 'default_charcoal', label: 'Default Charcoal', emoji: '🪟', color: 0xffffff, price: 'Free', priceCurrency: 'NONE', priceAmount: 0 },
   ],
   window_view: [
     { id: 'default_garden', label: 'Default Garden', emoji: '🌳', color: 0x4ade80, price: 'Free', priceCurrency: 'NONE', priceAmount: 0 },
@@ -1596,9 +1591,55 @@ export const HomeRoomView: React.FC = () => {
       applySurfaceVariant(refs.matMaterials, matVar.id === 'default_mat', matVar.color);
     }
 
-    const curtainVar = SLOT_VARIANTS.curtains.find((v) => v.id === effectiveSlots.SLOT_curtains);
-    if (curtainVar) {
-      applySurfaceVariant(refs.curtainMaterials, curtainVar.id === 'default_charcoal', curtainVar.color);
+    const curtainId = effectiveSlots.SLOT_curtains || 'default_charcoal';
+    const curtainVariants = [
+      ...(dbRoomItemsBySlot.SLOT_curtains || []),
+      ...SLOT_VARIANTS.curtains,
+    ];
+    const curtainVar = curtainVariants.find((v) => v.id === curtainId);
+    if (curtainId === 'default_charcoal') {
+      applySurfaceVariant(refs.curtainMaterials, true, 0xffffff);
+    } else if (curtainVar?.assetUrl) {
+      const fullUrl = curtainVar.assetUrl.startsWith('http')
+        ? curtainVar.assetUrl
+        : `${API_BASE_URL}${curtainVar.assetUrl}`;
+      const cachedTex = windowTexCacheRef.current.get(fullUrl);
+      if (cachedTex) {
+        refs.curtainMaterials.forEach((entry) => {
+          const tex = cachedTex.clone();
+          if (entry.defaultMap) {
+            tex.wrapS = entry.defaultMap.wrapS;
+            tex.wrapT = entry.defaultMap.wrapT;
+            tex.repeat.copy(entry.defaultMap.repeat);
+            tex.flipY = entry.defaultMap.flipY;
+          }
+          tex.colorSpace = THREE.SRGBColorSpace;
+          tex.needsUpdate = true;
+          entry.mat.map = tex;
+          entry.mat.color.setHex(0xffffff);
+          entry.mat.needsUpdate = true;
+        });
+      } else if (!loadingModelUrlsRef.current.has(fullUrl)) {
+        loadingModelUrlsRef.current.add(fullUrl);
+        const texLoader = new THREE.TextureLoader();
+        texLoader.setCrossOrigin('anonymous');
+        texLoader.load(
+          fullUrl,
+          (tex) => {
+            loadingModelUrlsRef.current.delete(fullUrl);
+            tex.colorSpace = THREE.SRGBColorSpace;
+            tex.needsUpdate = true;
+            windowTexCacheRef.current.set(fullUrl, tex);
+            setModelLoadTick((t) => t + 1);
+          },
+          undefined,
+          () => {
+            loadingModelUrlsRef.current.delete(fullUrl);
+          }
+        );
+      }
+    } else if (curtainVar) {
+      applySurfaceVariant(refs.curtainMaterials, false, curtainVar.color);
     }
 
     const fireId = effectiveSlots.SLOT_fireplace || 'default_fire';
@@ -3128,7 +3169,8 @@ export const HomeRoomView: React.FC = () => {
                   const isDefault = !variant.price || variant.price === 'Free' || variant.priceAmount === 0;
                   const thumb =
                     thumbUrls[`${selectedSlotMeta.name}::${variant.id}`] ||
-                    (selectedSlotMeta.name === 'SLOT_window_view' && variant.assetUrl
+                    ((selectedSlotMeta.name === 'SLOT_window_view' || selectedSlotMeta.name === 'SLOT_curtains') &&
+                    variant.assetUrl
                       ? variant.assetUrl.startsWith('http')
                         ? variant.assetUrl
                         : `${API_BASE_URL}${variant.assetUrl}`
