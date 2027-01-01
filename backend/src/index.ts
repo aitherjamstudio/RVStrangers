@@ -16,6 +16,10 @@ export interface Env {
   GOOGLE_CLIENT_SECRET?: string;
   GOOGLE_CLIENT_ID?: string;
   PUBLIC_ASSETS_URL?: string; // Direct public R2 CDN URL for rvstrangers-assets (0 Worker cost for textures)
+  MATCHMAKER_DO?: DurableObjectNamespace;
+  ROOM_DO?: DurableObjectNamespace;
+  CF_TURN_TOKEN_ID?: string;
+  CF_TURN_API_TOKEN?: string;
 }
 
 interface JWTPayload {
@@ -2466,6 +2470,65 @@ export default {
         return errorResponse('Asset not found in R2 bucket', 404);
       }
 
+      // ========================================================
+      // LIVE WEBRTC ICE/TURN & REALTIME MATCHMAKING / ROOM DO
+      // ========================================================
+      if (url.pathname === '/api/rtc/ice-servers' && method === 'GET') {
+        const iceServers: any[] = [
+          { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] },
+        ];
+        if (env.CF_TURN_TOKEN_ID && env.CF_TURN_API_TOKEN) {
+          try {
+            const turnRes = await fetch(
+              `https://rtc.live.cloudflare.com/v1/turn/keys/${env.CF_TURN_TOKEN_ID}/credentials/generate-ice-servers`,
+              {
+                method: 'POST',
+                headers: {
+                  Authorization: `Bearer ${env.CF_TURN_API_TOKEN}`,
+                  'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ ttl: 3600 }),
+              }
+            );
+            if (turnRes.ok) {
+              const turnData: any = await turnRes.json();
+              if (Array.isArray(turnData?.iceServers)) {
+                iceServers.push(...turnData.iceServers);
+              } else if (turnData?.iceServers) {
+                iceServers.push(turnData.iceServers);
+              }
+            }
+          } catch {
+            // Fall back cleanly to STUN-only if TURN API is unreachable
+          }
+        }
+        return jsonResponse({ success: true, iceServers });
+      }
+
+      if (url.pathname === '/api/matchmaking/strangers/ws') {
+        if (request.headers.get('Upgrade') !== 'websocket') {
+          return errorResponse('Expected WebSocket upgrade', 426);
+        }
+        if (!env.MATCHMAKER_DO) {
+          return errorResponse('Matchmaker Durable Object not configured', 503);
+        }
+        const id = env.MATCHMAKER_DO.idFromName('global-strangers-v1');
+        return env.MATCHMAKER_DO.get(id).fetch(request);
+      }
+
+      const liveRoomMatch = url.pathname.match(/^\/api\/room\/live\/([^/]+)\/ws$/);
+      if (liveRoomMatch) {
+        if (request.headers.get('Upgrade') !== 'websocket') {
+          return errorResponse('Expected WebSocket upgrade', 426);
+        }
+        if (!env.ROOM_DO) {
+          return errorResponse('Room Durable Object not configured', 503);
+        }
+        const roomId = decodeURIComponent(liveRoomMatch[1]);
+        const id = env.ROOM_DO.idFromName(roomId);
+        return env.ROOM_DO.get(id).fetch(request);
+      }
+
       return errorResponse(`Route not found: ${method} ${url.pathname}`, 404);
 
     } catch (err: any) {
@@ -2497,3 +2560,282 @@ export default {
       .run();
   }
 };
+
+// ========================================================
+// DURABLE OBJECT: STRANGERS MATCHMAKER QUEUE (Hibernation)
+// ========================================================
+interface QueuedStranger {
+  userId: string;
+  name: string;
+  characterId: string;
+  topColor: string;
+  bottomColor: string;
+  languages: string[];
+  gender: string;
+  preferredGender: string;
+  joinedAt: number;
+}
+
+export class MatchmakerDO {
+  private ctx: DurableObjectState;
+
+  constructor(ctx: DurableObjectState, _env: Env) {
+    this.ctx = ctx;
+  }
+
+  async fetch(request: Request): Promise<Response> {
+    const pair = new WebSocketPair();
+    const [client, server] = Object.values(pair);
+    const url = new URL(request.url);
+    const userId = url.searchParams.get('userId') || `str_${crypto.randomUUID().slice(0, 8)}`;
+    const name = (url.searchParams.get('name') || 'Stranger').slice(0, 32);
+    const characterId = url.searchParams.get('characterId') || 'alex';
+    const topColor = url.searchParams.get('topColor') || '#18181b';
+    const bottomColor = url.searchParams.get('bottomColor') || '#111827';
+    const languages = (url.searchParams.get('languages') || 'en')
+      .split(',')
+      .map((s) => s.trim().toLowerCase())
+      .filter(Boolean);
+    const gender = url.searchParams.get('gender') || 'any';
+    const preferredGender = url.searchParams.get('preferredGender') || 'any';
+
+    // Close any stale socket for the same userId
+    for (const ws of this.ctx.getWebSockets()) {
+      const att = ws.deserializeAttachment() as QueuedStranger | null;
+      if (att?.userId === userId) {
+        try {
+          ws.close(1000, 'Replaced by new queue session');
+        } catch {}
+      }
+    }
+
+    const attachment: QueuedStranger = {
+      userId,
+      name,
+      characterId,
+      topColor,
+      bottomColor,
+      languages,
+      gender,
+      preferredGender,
+      joinedAt: Date.now(),
+    };
+
+    this.ctx.acceptWebSocket(server);
+    server.serializeAttachment(attachment);
+
+    this.tryMatch();
+    this.broadcastQueueCount();
+
+    return new Response(null, { status: 101, webSocket: client });
+  }
+
+  private isCompatible(a: QueuedStranger, b: QueuedStranger): boolean {
+    if (a.userId === b.userId) return false;
+    const langMatch =
+      a.languages.length === 0 ||
+      b.languages.length === 0 ||
+      a.languages.some((l) => b.languages.includes(l));
+    if (!langMatch) return false;
+    const aLikesB = a.preferredGender === 'any' || a.preferredGender === b.gender;
+    const bLikesA = b.preferredGender === 'any' || b.preferredGender === a.gender;
+    return aLikesB && bLikesA;
+  }
+
+  private tryMatch() {
+    const sockets = this.ctx.getWebSockets();
+    const active: { ws: WebSocket; data: QueuedStranger }[] = [];
+    for (const ws of sockets) {
+      if (ws.readyState !== WebSocket.OPEN) continue;
+      const data = ws.deserializeAttachment() as QueuedStranger | null;
+      if (data) active.push({ ws, data });
+    }
+
+    const matched = new Set<string>();
+    for (let i = 0; i < active.length; i++) {
+      const p1 = active[i];
+      if (matched.has(p1.data.userId)) continue;
+      for (let j = i + 1; j < active.length; j++) {
+        const p2 = active[j];
+        if (matched.has(p2.data.userId)) continue;
+        if (!this.isCompatible(p1.data, p2.data)) continue;
+
+        matched.add(p1.data.userId);
+        matched.add(p2.data.userId);
+        const roomId = `str_${crypto.randomUUID().slice(0, 10)}`;
+        const peers = [
+          {
+            userId: p1.data.userId,
+            name: p1.data.name,
+            characterId: p1.data.characterId,
+            topColor: p1.data.topColor,
+            bottomColor: p1.data.bottomColor,
+            seatIndex: 0,
+          },
+          {
+            userId: p2.data.userId,
+            name: p2.data.name,
+            characterId: p2.data.characterId,
+            topColor: p2.data.topColor,
+            bottomColor: p2.data.bottomColor,
+            seatIndex: 2,
+          },
+        ];
+
+        const payload = JSON.stringify({ type: 'matched', roomId, peers });
+        try {
+          p1.ws.send(payload);
+          p2.ws.send(payload);
+          p1.ws.close(1000, 'Matched');
+          p2.ws.close(1000, 'Matched');
+        } catch {}
+        break;
+      }
+    }
+  }
+
+  private broadcastQueueCount() {
+    const sockets = this.ctx.getWebSockets().filter((ws) => ws.readyState === WebSocket.OPEN);
+    const msg = JSON.stringify({ type: 'queue_status', count: sockets.length });
+    for (const ws of sockets) {
+      try {
+        ws.send(msg);
+      } catch {}
+    }
+  }
+
+  async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): Promise<void> {
+    if (typeof message !== 'string') return;
+    try {
+      const data = JSON.parse(message);
+      if (data?.type === 'ping') {
+        ws.send(JSON.stringify({ type: 'pong' }));
+        this.tryMatch();
+      }
+    } catch {}
+  }
+
+  async webSocketClose(): Promise<void> {
+    this.broadcastQueueCount();
+  }
+}
+
+// ========================================================
+// DURABLE OBJECT: LIVE ROOM SIGNALING RELAY (Hibernation)
+// ========================================================
+interface RoomPeerMeta {
+  userId: string;
+  name: string;
+  characterId: string;
+  topColor: string;
+  bottomColor: string;
+  seatIndex: number;
+}
+
+export class RoomDO {
+  private ctx: DurableObjectState;
+
+  constructor(ctx: DurableObjectState, _env: Env) {
+    this.ctx = ctx;
+  }
+
+  async fetch(request: Request): Promise<Response> {
+    const pair = new WebSocketPair();
+    const [client, server] = Object.values(pair);
+    const url = new URL(request.url);
+    const userId = url.searchParams.get('userId') || `usr_${crypto.randomUUID().slice(0, 8)}`;
+    const name = (url.searchParams.get('name') || 'Player').slice(0, 32);
+    const characterId = url.searchParams.get('characterId') || 'alex';
+    const topColor = url.searchParams.get('topColor') || '#18181b';
+    const bottomColor = url.searchParams.get('bottomColor') || '#111827';
+
+    // Replace existing connection if reconnecting
+    const usedSeats = new Set<number>();
+    for (const ws of this.ctx.getWebSockets()) {
+      const att = ws.deserializeAttachment() as RoomPeerMeta | null;
+      if (!att) continue;
+      if (att.userId === userId) {
+        try {
+          ws.close(1000, 'Reconnected');
+        } catch {}
+      } else {
+        usedSeats.add(att.seatIndex);
+      }
+    }
+
+    const seatOrder = [0, 2, 1, 3];
+    const seatIndex = seatOrder.find((s) => !usedSeats.has(s)) ?? 0;
+
+    const meta: RoomPeerMeta = {
+      userId,
+      name,
+      characterId,
+      topColor,
+      bottomColor,
+      seatIndex,
+    };
+
+    this.ctx.acceptWebSocket(server);
+    server.serializeAttachment(meta);
+
+    // Send existing peers to the newly joined client, and notify others
+    const existingPeers: RoomPeerMeta[] = [];
+    for (const ws of this.ctx.getWebSockets()) {
+      if (ws === server || ws.readyState !== WebSocket.OPEN) continue;
+      const att = ws.deserializeAttachment() as RoomPeerMeta | null;
+      if (att) {
+        existingPeers.push(att);
+        try {
+          ws.send(JSON.stringify({ type: 'peer_joined', peer: meta }));
+        } catch {}
+      }
+    }
+
+    try {
+      server.send(JSON.stringify({ type: 'room_state', self: meta, peers: existingPeers }));
+    } catch {}
+
+    return new Response(null, { status: 101, webSocket: client });
+  }
+
+  async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): Promise<void> {
+    if (typeof message !== 'string') return;
+    const sender = ws.deserializeAttachment() as RoomPeerMeta | null;
+    if (!sender) return;
+
+    try {
+      const data = JSON.parse(message);
+      if (data?.type === 'ping') {
+        ws.send(JSON.stringify({ type: 'pong' }));
+        return;
+      }
+      // Relay WebRTC signaling (rtc_offer, rtc_answer, rtc_ice) to target peer
+      if (
+        (data?.type === 'rtc_offer' || data?.type === 'rtc_answer' || data?.type === 'rtc_ice') &&
+        typeof data.toUserId === 'string'
+      ) {
+        const relay = JSON.stringify({ ...data, fromUserId: sender.userId });
+        for (const peerWs of this.ctx.getWebSockets()) {
+          if (peerWs.readyState !== WebSocket.OPEN) continue;
+          const att = peerWs.deserializeAttachment() as RoomPeerMeta | null;
+          if (att?.userId === data.toUserId) {
+            peerWs.send(relay);
+            break;
+          }
+        }
+      }
+    } catch {}
+  }
+
+  async webSocketClose(ws: WebSocket): Promise<void> {
+    const sender = ws.deserializeAttachment() as RoomPeerMeta | null;
+    if (!sender) return;
+    const msg = JSON.stringify({ type: 'peer_left', userId: sender.userId });
+    for (const peerWs of this.ctx.getWebSockets()) {
+      if (peerWs === ws || peerWs.readyState !== WebSocket.OPEN) continue;
+      try {
+        peerWs.send(msg);
+      } catch {}
+    }
+  }
+}

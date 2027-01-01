@@ -44,5 +44,17 @@ bucket_name = "questions"
 binding = "ROOM_ASSETS"
 bucket_name = "room"
 
+[[durable_objects.bindings]]
+name = "MATCHMAKER_DO"
+class_name = "MatchmakerDO"
+
+[[durable_objects.bindings]]
+name = "ROOM_DO"
+class_name = "RoomDO"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["MatchmakerDO", "RoomDO"]
+
 [triggers]
 crons = ["0 3 * * *"]
