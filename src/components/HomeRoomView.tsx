@@ -104,7 +104,7 @@ const LIGHT_PRESETS: Record<LightPresetId, LightPreset> = {
   },
 };
 
-const TABLE_KNEE_CLEARANCE = 0.50;
+const TABLE_KNEE_CLEARANCE = 0.26;
 
 interface SlotVariant {
   id: string;
