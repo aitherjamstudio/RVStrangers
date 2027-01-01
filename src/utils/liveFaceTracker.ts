@@ -143,23 +143,25 @@ export async function startLiveFaceTracker(
           }
           const smile = ((bs.mouthSmileLeft || 0) + (bs.mouthSmileRight || 0)) * 0.5;
           const jawOpen = bs.jawOpen || 0;
+          const mouthFunnel = bs.mouthFunnel || 0;
           const browUp = bs.browInnerUp || 0;
           const browDown = ((bs.browDownLeft || 0) + (bs.browDownRight || 0)) * 0.5;
           const frown = ((bs.mouthFrownLeft || 0) + (bs.mouthFrownRight || 0)) * 0.5;
           const blink = ((bs.eyeBlinkLeft || 0) + (bs.eyeBlinkRight || 0)) * 0.5;
 
-          // Calibrated scores with resting deadzones (especially for phone angles / glasses)
-          const rawSurprised = Math.max(deadzone(jawOpen, 0.22, 0.65), deadzone(browUp, 0.35, 0.75) * 0.8);
+          // Sensitive mouth-open curve for talking (speech jawOpen is typically 0.06..0.30)
+          const talkOpen = deadzone(jawOpen + mouthFunnel * 0.25, 0.06, 0.36);
+          const rawSurprised = Math.max(talkOpen, deadzone(browUp, 0.35, 0.75) * 0.75);
           const rawSmile = deadzone(smile, 0.24, 0.65);
-          const rawJoy = smile > 0.52 && jawOpen > 0.18 ? deadzone(smile, 0.52, 0.82) : 0;
+          const rawJoy = smile > 0.55 && jawOpen > 0.20 ? deadzone(smile, 0.55, 0.84) : 0;
           const rawAngry = deadzone(browDown, 0.28, 0.68);
           const rawSorrow = deadzone(frown, 0.28, 0.68);
           const rawBlink = deadzone(blink, 0.34, 0.72);
 
-          // Pick dominant whole-face VRoid expression so Joy doesn't close eyes during Surprised/Fun
+          // Blend talking mouth cleanly: if smiling while talking use Fun, otherwise Surprised (open mouth + open eyes)
           const candidates: [string, number][] = [
-            ['Fcl_ALL_Surprised', rawSurprised],
-            ['Fcl_ALL_Fun', rawSmile * (1 - rawSurprised * 0.5)],
+            ['Fcl_ALL_Surprised', rawSurprised * (1 - rawSmile * 0.4)],
+            ['Fcl_ALL_Fun', Math.max(rawSmile, rawSmile * 0.6 + talkOpen * 0.65)],
             ['Fcl_ALL_Joy', rawJoy],
             ['Fcl_ALL_Angry', rawAngry],
             ['Fcl_ALL_Sorrow', rawSorrow],
@@ -175,11 +177,12 @@ export async function startLiveFaceTracker(
             Fcl_ALL_Sorrow: 0,
             Fcl_EYE_Close: rawBlink,
           };
-          if (topVal > 0.05) {
+          if (topVal > 0.03) {
             targets[topKey] = topVal;
           }
           for (const key of Object.keys(smooth.morphs)) {
-            smooth.morphs[key] = lerp(smooth.morphs[key], targets[key] ?? 0, 0.45);
+            const isMouth = key === 'Fcl_ALL_Surprised' || key === 'Fcl_ALL_Fun';
+            smooth.morphs[key] = lerp(smooth.morphs[key], targets[key] ?? 0, isMouth ? 0.68 : 0.45);
           }
         }
 
