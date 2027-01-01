@@ -209,11 +209,12 @@ const SLOT_VARIANTS: Record<string, SlotVariant[]> = {
     { id: 'dusty_rose', label: 'Dusty Rose', emoji: '🩷', color: 0xe5a9b8, price: '🪙 150' },
   ],
   window_view: [
-    { id: 'default_garden', label: 'Default Garden', emoji: '🌳', color: 0x4ade80, price: 'Free' },
-    { id: 'sunset_beach', label: 'Sunset Ocean', emoji: '🌅', color: 0xfb923c, price: '🪙 250' },
-    { id: 'city_night', label: 'City Night', emoji: '🌃', color: 0x38bdf8, price: '💎 20' },
-    { id: 'snowy_alps', label: 'Snowy Alps', emoji: '🏔️', color: 0xe0f2fe, price: '💎 25' },
-    { id: 'starry_nebula', label: 'Starry Nebula', emoji: '🌌', color: 0xa855f7, price: '💎 35' },
+    { id: 'default_garden', label: 'Default Garden', emoji: '🌳', color: 0x4ade80, price: 'Free', priceCurrency: 'NONE', priceAmount: 0 },
+    { id: 'window_view_1', label: 'Window View 1', emoji: '🌄', color: 0x38bdf8, price: '🪙 50', priceCurrency: 'COINS', priceAmount: 50, assetUrl: '/api/room-assets/wallandwindow/window_view_1.webp' },
+    { id: 'window_view_2', label: 'Window View 2', emoji: '🌅', color: 0xfb923c, price: '🪙 50', priceCurrency: 'COINS', priceAmount: 50, assetUrl: '/api/room-assets/wallandwindow/window_view_2.webp' },
+    { id: 'window_view_3', label: 'Window View 3', emoji: '🌿', color: 0x4ade80, price: '🪙 50', priceCurrency: 'COINS', priceAmount: 50, assetUrl: '/api/room-assets/wallandwindow/window_view_3.webp' },
+    { id: 'window_view_4', label: 'Window View 4', emoji: '🌃', color: 0xa855f7, price: '🪙 50', priceCurrency: 'COINS', priceAmount: 50, assetUrl: '/api/room-assets/wallandwindow/window_view_4.webp' },
+    { id: 'window_view_5', label: 'Window View 5', emoji: '🌸', color: 0xf43f5e, price: '🪙 50', priceCurrency: 'COINS', priceAmount: 50, assetUrl: '/api/room-assets/wallandwindow/window_view_5.webp' },
   ],
   walls_color: [
     { id: 'default_plaster', label: 'Default Plaster', emoji: '🧱', color: 0xffffff, price: 'Free' },
@@ -575,6 +576,7 @@ export const HomeRoomView: React.FC = () => {
   const mountRef = useRef<HTMLDivElement>(null);
   const charLoadSeqRef = useRef(0);
   const roomModelCacheRef = useRef<Map<string, THREE.Object3D>>(new Map());
+  const windowTexCacheRef = useRef<Map<string, THREE.Texture>>(new Map());
   const loadingModelUrlsRef = useRef<Set<string>>(new Set());
   const thumbRendererRef = useRef<THREE.WebGLRenderer | null>(null);
   const slotScrollRef = useRef<HTMLDivElement>(null);
@@ -1515,8 +1517,50 @@ export const HomeRoomView: React.FC = () => {
     if (refs.windowMesh) {
       const wMat = Array.isArray(refs.windowMesh.material) ? refs.windowMesh.material[0] : refs.windowMesh.material;
       if (wMat instanceof THREE.MeshStandardMaterial) {
-        wMat.map = viewId === 'default_garden' ? refs.defaultWindowMap : createWindowViewTexture(viewId);
-        wMat.needsUpdate = true;
+        if (viewId === 'default_garden') {
+          wMat.map = refs.defaultWindowMap;
+          wMat.needsUpdate = true;
+        } else {
+          const windowVariants = [
+            ...(dbRoomItemsBySlot.SLOT_window_view || []),
+            ...SLOT_VARIANTS.window_view,
+          ];
+          const viewVar = windowVariants.find((v) => v.id === viewId);
+          if (viewVar?.assetUrl) {
+            const fullUrl = viewVar.assetUrl.startsWith('http')
+              ? viewVar.assetUrl
+              : `${API_BASE_URL}${viewVar.assetUrl}`;
+            const cachedTex = windowTexCacheRef.current.get(fullUrl);
+            if (cachedTex) {
+              wMat.map = cachedTex;
+              wMat.needsUpdate = true;
+            } else if (!loadingModelUrlsRef.current.has(fullUrl)) {
+              loadingModelUrlsRef.current.add(fullUrl);
+              const texLoader = new THREE.TextureLoader();
+              texLoader.setCrossOrigin('anonymous');
+              texLoader.load(
+                fullUrl,
+                (tex) => {
+                  loadingModelUrlsRef.current.delete(fullUrl);
+                  tex.colorSpace = THREE.SRGBColorSpace;
+                  if (refs.defaultWindowMap) {
+                    tex.flipY = refs.defaultWindowMap.flipY;
+                  }
+                  tex.needsUpdate = true;
+                  windowTexCacheRef.current.set(fullUrl, tex);
+                  setModelLoadTick((t) => t + 1);
+                },
+                undefined,
+                () => {
+                  loadingModelUrlsRef.current.delete(fullUrl);
+                }
+              );
+            }
+          } else {
+            wMat.map = createWindowViewTexture(viewId);
+            wMat.needsUpdate = true;
+          }
+        }
       }
     }
 
@@ -2668,7 +2712,13 @@ export const HomeRoomView: React.FC = () => {
                   const isPreviewing = selectedPreviewId === variant.id;
                   const isOwned = ownedRoomItems.has(variant.id);
                   const isDefault = !variant.price || variant.price === 'Free' || variant.priceAmount === 0;
-                  const thumb = thumbUrls[`${selectedSlotMeta.name}::${variant.id}`];
+                  const thumb =
+                    thumbUrls[`${selectedSlotMeta.name}::${variant.id}`] ||
+                    (selectedSlotMeta.name === 'SLOT_window_view' && variant.assetUrl
+                      ? variant.assetUrl.startsWith('http')
+                        ? variant.assetUrl
+                        : `${API_BASE_URL}${variant.assetUrl}`
+                      : undefined);
                   const swatchHex = `#${variant.color.toString(16).padStart(6, '0')}`;
                   return (
                     <button
