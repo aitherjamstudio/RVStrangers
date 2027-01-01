@@ -11,6 +11,8 @@ const FACE_MODEL_URL =
 
 const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+const deadzone = (v: number, low: number, high: number) =>
+  clamp((v - low) / Math.max(0.01, high - low), 0, 1);
 
 /**
  * Starts webcam + MediaPipe FaceLandmarker tracking and streams smoothed head rotation
@@ -139,23 +141,45 @@ export async function startLiveFaceTracker(
           for (const c of cats) {
             bs[c.categoryName] = c.score;
           }
-          const smile = Math.max(bs.mouthSmileLeft || 0, bs.mouthSmileRight || 0);
+          const smile = ((bs.mouthSmileLeft || 0) + (bs.mouthSmileRight || 0)) * 0.5;
           const jawOpen = bs.jawOpen || 0;
           const browUp = bs.browInnerUp || 0;
-          const browDown = Math.max(bs.browDownLeft || 0, bs.browDownRight || 0);
-          const frown = Math.max(bs.mouthFrownLeft || 0, bs.mouthFrownRight || 0);
+          const browDown = ((bs.browDownLeft || 0) + (bs.browDownRight || 0)) * 0.5;
+          const frown = ((bs.mouthFrownLeft || 0) + (bs.mouthFrownRight || 0)) * 0.5;
           const blink = ((bs.eyeBlinkLeft || 0) + (bs.eyeBlinkRight || 0)) * 0.5;
 
+          // Calibrated scores with resting deadzones (especially for phone angles / glasses)
+          const rawSurprised = Math.max(deadzone(jawOpen, 0.22, 0.65), deadzone(browUp, 0.35, 0.75) * 0.8);
+          const rawSmile = deadzone(smile, 0.24, 0.65);
+          const rawJoy = smile > 0.52 && jawOpen > 0.18 ? deadzone(smile, 0.52, 0.82) : 0;
+          const rawAngry = deadzone(browDown, 0.28, 0.68);
+          const rawSorrow = deadzone(frown, 0.28, 0.68);
+          const rawBlink = deadzone(blink, 0.34, 0.72);
+
+          // Pick dominant whole-face VRoid expression so Joy doesn't close eyes during Surprised/Fun
+          const candidates: [string, number][] = [
+            ['Fcl_ALL_Surprised', rawSurprised],
+            ['Fcl_ALL_Fun', rawSmile * (1 - rawSurprised * 0.5)],
+            ['Fcl_ALL_Joy', rawJoy],
+            ['Fcl_ALL_Angry', rawAngry],
+            ['Fcl_ALL_Sorrow', rawSorrow],
+          ];
+          candidates.sort((a, b) => b[1] - a[1]);
+          const [topKey, topVal] = candidates[0];
+
           const targets: Record<string, number> = {
-            Fcl_ALL_Joy: clamp(smile * 1.15, 0, 1),
-            Fcl_ALL_Surprised: clamp(Math.max(jawOpen * 0.85, browUp * 0.85), 0, 1),
-            Fcl_ALL_Fun: clamp(jawOpen * 0.65 + smile * 0.35, 0, 1),
-            Fcl_ALL_Angry: clamp(browDown * 1.15, 0, 1),
-            Fcl_ALL_Sorrow: clamp(frown * 1.25, 0, 1),
-            Fcl_EYE_Close: clamp(blink * 1.35, 0, 1),
+            Fcl_ALL_Joy: 0,
+            Fcl_ALL_Surprised: 0,
+            Fcl_ALL_Fun: 0,
+            Fcl_ALL_Angry: 0,
+            Fcl_ALL_Sorrow: 0,
+            Fcl_EYE_Close: rawBlink,
           };
+          if (topVal > 0.05) {
+            targets[topKey] = topVal;
+          }
           for (const key of Object.keys(smooth.morphs)) {
-            smooth.morphs[key] = lerp(smooth.morphs[key], targets[key] ?? 0, 0.42);
+            smooth.morphs[key] = lerp(smooth.morphs[key], targets[key] ?? 0, 0.45);
           }
         }
 
