@@ -151,6 +151,7 @@ const SLOT_VARIANTS: Record<string, SlotVariant[]> = {
   ],
   table_chairs: [
     { id: 'default_wood', label: 'Default Wood', emoji: '🪑', color: 0x8b5a3c, accent: 0x3b5b7a, price: 'Free' },
+    { id: 'school_chair_01', label: 'School Chair', emoji: '🪑', color: 0x8b5a3c, price: '🪙 50', priceCurrency: 'COINS', priceAmount: 50, assetUrl: '/api/room-assets/chair/SchoolChair_01_lowpoly.glb' },
     { id: 'walnut_leather', label: 'Walnut & Tan', emoji: '🤎', color: 0x4a2e1b, accent: 0x9c6644, price: '🪙 200' },
     { id: 'matte_black', label: 'Matte Black', emoji: '🖤', color: 0x222228, accent: 0x475569, price: '🪙 250' },
     { id: 'cream_gold', label: 'Cream & Gold', emoji: '🤍', color: 0xd4af37, accent: 0xf3ede2, price: '💎 20' },
@@ -1505,8 +1506,36 @@ export const HomeRoomView: React.FC = () => {
       });
     }
 
-    const chairVar = SLOT_VARIANTS.table_chairs.find((v) => v.id === effectiveSlots.SLOT_table_chairs);
-    if (chairVar) {
+    const chairVariants = [
+      ...(dbRoomItemsBySlot.SLOT_table_chairs || []),
+      ...SLOT_VARIANTS.table_chairs,
+    ];
+    const chairVar = chairVariants.find((v) => v.id === effectiveSlots.SLOT_table_chairs);
+    let customChairTemplate: THREE.Object3D | null = null;
+    if (chairVar?.assetUrl) {
+      const fullUrl = chairVar.assetUrl.startsWith('http')
+        ? chairVar.assetUrl
+        : `${API_BASE_URL}${chairVar.assetUrl}`;
+      const cached = roomModelCacheRef.current.get(fullUrl);
+      if (cached) {
+        customChairTemplate = cached;
+      } else if (!loadingModelUrlsRef.current.has(fullUrl)) {
+        loadingModelUrlsRef.current.add(fullUrl);
+        new GLTFLoader().load(
+          fullUrl,
+          (gltf) => {
+            loadingModelUrlsRef.current.delete(fullUrl);
+            roomModelCacheRef.current.set(fullUrl, gltf.scene);
+            setModelLoadTick((t) => t + 1);
+          },
+          undefined,
+          () => {
+            loadingModelUrlsRef.current.delete(fullUrl);
+            showToast(`Could not load ${chairVar.label}`);
+          }
+        );
+      }
+    } else if (chairVar) {
       refs.chairFrameMaterials.forEach((m) => m.color.setHex(chairVar.color));
       if (chairVar.accent !== undefined) {
         refs.chairCushionMaterials.forEach((m) => m.color.setHex(chairVar.accent!));
@@ -1650,8 +1679,17 @@ export const HomeRoomView: React.FC = () => {
         b.tableHalfExtents = { ...b.defaultTableHalfExtents };
       }
 
-      const distX = b.tableHalfExtents.x + b.chairMetrics.frontDepth + TABLE_KNEE_CLEARANCE;
-      const distZ = b.tableHalfExtents.z + b.chairMetrics.frontDepth + TABLE_KNEE_CLEARANCE;
+      const useCustomChairs = Boolean(chairVar?.assetUrl && customChairTemplate);
+      let activeChairFrontDepth = b.chairMetrics.frontDepth;
+      if (useCustomChairs && customChairTemplate) {
+        const rawBox = new THREE.Box3().setFromObject(customChairTemplate);
+        const rawSize = rawBox.getSize(new THREE.Vector3());
+        const chairScale = rawSize.y > 0.01 && (rawSize.y > 1.35 || rawSize.y < 0.45) ? 0.88 / rawSize.y : 1;
+        activeChairFrontDepth = Math.max(0.15, (rawSize.z * chairScale) / 2);
+      }
+
+      const distX = b.tableHalfExtents.x + activeChairFrontDepth + TABLE_KNEE_CLEARANCE;
+      const distZ = b.tableHalfExtents.z + activeChairFrontDepth + TABLE_KNEE_CLEARANCE;
       const offsets = [
         { dx: 0, dz: -distZ, rotY: 0 },
         { dx: distX, dz: 0, rotY: -Math.PI / 2 },
@@ -1659,11 +1697,31 @@ export const HomeRoomView: React.FC = () => {
         { dx: -distX, dz: 0, rotY: Math.PI / 2 },
       ];
       refs.tableChairs.forEach((chair, idx) => {
+        chair.visible = !useCustomChairs;
         const s = offsets[idx];
         if (!s) return;
         chair.position.set(b.tableCenter.x + s.dx, b.matTopY, b.tableCenter.z + s.dz);
         chair.rotation.y = s.rotY;
       });
+
+      if (useCustomChairs && customChairTemplate) {
+        const rawBox = new THREE.Box3().setFromObject(customChairTemplate);
+        const rawSize = rawBox.getSize(new THREE.Vector3());
+        const rawCenter = rawBox.getCenter(new THREE.Vector3());
+        const chairScale = rawSize.y > 0.01 && (rawSize.y > 1.35 || rawSize.y < 0.45) ? 0.88 / rawSize.y : 1;
+        offsets.forEach((s, idx) => {
+          const wrapper = new THREE.Group();
+          const clone = customChairTemplate!.clone(true);
+          clone.scale.setScalar(chairScale);
+          clone.position.set(-rawCenter.x * chairScale, -rawBox.min.y * chairScale, -rawCenter.z * chairScale);
+          wrapper.add(clone);
+          wrapper.name = `Custom_Table_Chair_0${idx + 1}`;
+          wrapper.userData.isCustomChair = true;
+          wrapper.position.set(b.tableCenter.x + s.dx, b.matTopY, b.tableCenter.z + s.dz);
+          wrapper.rotation.y = s.rotY;
+          refs.placedGroup.add(wrapper);
+        });
+      }
 
       const chairSlotMeta = slotsMeta.find((s) => s.name === 'SLOT_table_chairs');
       if (chairSlotMeta) {
