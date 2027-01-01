@@ -24,6 +24,7 @@ import { useGameStore } from '../store/useGameStore';
 import { api, API_BASE_URL } from '../services/api';
 import { DiamondIcon } from './DiamondIcon';
 import { CoinIcon } from './CoinIcon';
+import { startLiveFaceTracker, LiveFaceState } from '../utils/liveFaceTracker';
 
 type LightPresetId = 'cozy' | 'daylight' | 'neon';
 type SlotCategory = 'all_options' | 'multi' | 'seating' | 'tables' | 'decor' | 'lighting' | 'walls';
@@ -646,6 +647,14 @@ export const HomeRoomView: React.FC = () => {
   const [roomBaseReady, setRoomBaseReady] = useState(false);
   const [charReady, setCharReady] = useState(false);
   const [dbReady, setDbReady] = useState(false);
+  const [liveMode, setLiveMode] = useState(false);
+  const [liveModeLoading, setLiveModeLoading] = useState(false);
+  const liveVideoRef = useRef<HTMLVideoElement | null>(null);
+  const liveStopRef = useRef<(() => void) | null>(null);
+  const liveFaceRef = useRef<{ active: boolean; state: LiveFaceState }>({
+    active: false,
+    state: { pitch: 0, yaw: 0, roll: 0, morphs: {} },
+  });
   const [loadError, setLoadError] = useState<string | null>(null);
   const [ownedRoomItems, setOwnedRoomItems] = useState<Set<string>>(new Set());
   const [dbRoomItemsBySlot, setDbRoomItemsBySlot] = useState<Record<string, SlotVariant[]>>({});
@@ -1361,6 +1370,33 @@ export const HomeRoomView: React.FC = () => {
 
       if (sceneRefs.current?.alexMixer) {
         sceneRefs.current.alexMixer.update(dt);
+      }
+
+      // Layer Live Mode face expressions & head rotation on top of current animation
+      if (liveFaceRef.current.active && sceneRefs.current?.alexGroup) {
+        const lf = liveFaceRef.current.state;
+        sceneRefs.current.alexFaceMeshes.forEach((mesh) => {
+          const dict = mesh.morphTargetDictionary;
+          const inf = mesh.morphTargetInfluences;
+          if (!dict || !inf) return;
+          Object.keys(dict).forEach((k) => {
+            inf[dict[k]] = lf.morphs[k] ?? 0;
+          });
+        });
+        const headBone = sceneRefs.current.alexGroup.getObjectByName('J_Bip_C_Head');
+        if (headBone) {
+          const qHead = new THREE.Quaternion().setFromEuler(
+            new THREE.Euler(lf.pitch * 0.7, lf.yaw * 0.7, lf.roll * 0.7, 'YXZ')
+          );
+          headBone.quaternion.multiply(qHead);
+        }
+        const neckBone = sceneRefs.current.alexGroup.getObjectByName('J_Bip_C_Neck');
+        if (neckBone) {
+          const qNeck = new THREE.Quaternion().setFromEuler(
+            new THREE.Euler(lf.pitch * 0.3, lf.yaw * 0.3, lf.roll * 0.3, 'YXZ')
+          );
+          neckBone.quaternion.multiply(qNeck);
+        }
       }
 
       renderer.render(scene, camera);
@@ -2442,6 +2478,63 @@ export const HomeRoomView: React.FC = () => {
     fitCharacterAndChairs(animId);
   };
 
+  useEffect(() => {
+    return () => {
+      liveStopRef.current?.();
+      liveStopRef.current = null;
+      liveFaceRef.current.active = false;
+    };
+  }, []);
+
+  const handleToggleLiveMode = async () => {
+    if (liveMode) {
+      liveStopRef.current?.();
+      liveStopRef.current = null;
+      liveFaceRef.current.active = false;
+      setLiveMode(false);
+      // Restore selected preset expression
+      const refs = sceneRefs.current;
+      if (refs) {
+        refs.alexFaceMeshes.forEach((mesh) => {
+          const dict = mesh.morphTargetDictionary;
+          const inf = mesh.morphTargetInfluences;
+          if (!dict || !inf) return;
+          Object.keys(dict).forEach((k) => {
+            inf[dict[k]] = 0;
+          });
+          if (dress.expression !== 'neutral') {
+            const targetKey = Object.keys(dict).find((k) => k.toLowerCase().includes(dress.expression));
+            if (targetKey) inf[dict[targetKey]] = 1;
+          }
+        });
+      }
+      return;
+    }
+
+    if (liveModeLoading || !liveVideoRef.current) return;
+    setLiveModeLoading(true);
+    let hadError = false;
+    const stop = await startLiveFaceTracker(
+      liveVideoRef.current,
+      (state) => {
+        liveFaceRef.current = { active: true, state };
+      },
+      (errMsg) => {
+        hadError = true;
+        setLiveModeLoading(false);
+        setLiveMode(false);
+        liveFaceRef.current.active = false;
+        setLoadError(null);
+        showToast(errMsg);
+      }
+    );
+    liveStopRef.current = stop;
+    setLiveModeLoading(false);
+    if (!hadError) {
+      setLiveMode(true);
+    }
+  };
+
   const handleToggleExtAnim = (animId: ExternalAnimId) => {
     const refs = sceneRefs.current;
     if (!refs || !refs.alexMixer || !refs.alexGroup || !refs.roomBounds) return;
@@ -3364,6 +3457,18 @@ export const HomeRoomView: React.FC = () => {
                       </button>
                     );
                   })}
+                  <button
+                    onClick={handleToggleLiveMode}
+                    disabled={liveModeLoading}
+                    className={`px-3 py-1.5 rounded-full text-[10.5px] font-extrabold border shadow-[inset_0_1px_0_rgba(255,255,255,0.25)] flex items-center gap-1.5 transition-all ${
+                      liveMode
+                        ? 'bg-gradient-to-r from-[#FF4D6D] to-[#FF9F43] text-white border-white/70 shadow-[0_0_14px_rgba(255,77,109,0.55)]'
+                        : 'bg-white/10 text-purple-100 border-white/20 hover:bg-white/15'
+                    }`}
+                  >
+                    <span>{liveModeLoading ? '⏳' : liveMode ? '🔴' : '🎥'}</span>
+                    <span>{liveModeLoading ? 'Starting...' : liveMode ? 'Live Mode (On)' : 'Live Mode'}</span>
+                  </button>
                 </div>
               </div>
             </div>
@@ -3429,6 +3534,18 @@ export const HomeRoomView: React.FC = () => {
           </div>
         </div>
       )}
+
+      {/* Live Mode mirrored webcam PiP preview */}
+      <video
+        ref={liveVideoRef}
+        muted
+        playsInline
+        className={
+          liveMode
+            ? 'fixed top-16 right-3 z-30 w-20 h-16 rounded-2xl object-cover -scale-x-100 border-2 border-rose-400/80 shadow-xl pointer-events-none'
+            : 'hidden'
+        }
+      />
 
       {showLoaderOverlay && (
         <div
