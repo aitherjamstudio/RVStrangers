@@ -2281,7 +2281,7 @@ export const HomeRoomView: React.FC = () => {
         const hipsWorld = new THREE.Vector3();
         (hipsBone as THREE.Object3D).getWorldPosition(hipsWorld);
         const hipsHeightAboveMat = hipsWorld.y - b.matTopY;
-        const seatTargetY = THREE.MathUtils.clamp(hipsHeightAboveMat - 0.065, 0.34, 0.56);
+        const seatTargetY = THREE.MathUtils.clamp(hipsHeightAboveMat - 0.08, 0.34, 0.56);
         seatScale = THREE.MathUtils.clamp(seatTargetY / Math.max(0.25, b.activeChairBaseSeatY), 0.72, 1.25);
       }
     }
@@ -2327,7 +2327,7 @@ export const HomeRoomView: React.FC = () => {
         }
       });
       const chairZ = b.tableCenter.z - distZ;
-      const targetHipsZ = chairZ - scaledBack + 0.12;
+      const targetHipsZ = chairZ - scaledBack + Math.max(0.21, scaledBack * 0.9);
       if (hipsBone) {
         const hipsWorld = new THREE.Vector3();
         (hipsBone as THREE.Object3D).getWorldPosition(hipsWorld);
