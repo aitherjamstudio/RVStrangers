@@ -731,6 +731,9 @@ export const HomeRoomView: React.FC = () => {
       tableHalfExtents: { x: number; z: number };
       defaultTableHalfExtents: { x: number; z: number };
       chairMetrics: { frontDepth: number; backDepth: number; centerZ: number };
+      activeChairFrontDepth: number;
+      activeChairBackDepth: number;
+      activeChairBaseSeatY: number;
     } | null;
     camState: {
       yaw: number;
@@ -921,6 +924,9 @@ export const HomeRoomView: React.FC = () => {
             tableHalfExtents,
             defaultTableHalfExtents: { ...tableHalfExtents },
             chairMetrics: defaultChairMetrics,
+            activeChairFrontDepth: defaultChairMetrics.frontDepth,
+            activeChairBackDepth: defaultChairMetrics.backDepth,
+            activeChairBaseSeatY: 0.49,
           };
         }
 
@@ -1118,6 +1124,9 @@ export const HomeRoomView: React.FC = () => {
               centerZ: (chairBox.min.z + chairBox.max.z) / 2,
             };
             sceneRefs.current.roomBounds.chairMetrics = chairMetrics;
+            sceneRefs.current.roomBounds.activeChairFrontDepth = chairMetrics.frontDepth;
+            sceneRefs.current.roomBounds.activeChairBackDepth = chairMetrics.backDepth;
+            sceneRefs.current.roomBounds.activeChairBaseSeatY = 0.49;
 
             // Clearance between table edge and chair front edge so knees & feet never clip table
             const distZ = tableHalfExtents.z + chairMetrics.frontDepth + TABLE_KNEE_CLEARANCE;
@@ -1735,12 +1744,19 @@ export const HomeRoomView: React.FC = () => {
 
       const useCustomChairs = Boolean(chairVar?.assetUrl && customChairTemplate);
       let activeChairFrontDepth = b.chairMetrics.frontDepth;
+      let activeChairBackDepth = b.chairMetrics.backDepth;
+      let activeChairBaseSeatY = 0.49;
       if (useCustomChairs && customChairTemplate) {
         const rawBox = new THREE.Box3().setFromObject(customChairTemplate);
         const rawSize = rawBox.getSize(new THREE.Vector3());
         const chairScale = rawSize.y > 0.01 && (rawSize.y > 1.35 || rawSize.y < 0.45) ? 0.88 / rawSize.y : 1;
         activeChairFrontDepth = Math.max(0.15, (rawSize.z * chairScale) / 2);
+        activeChairBackDepth = activeChairFrontDepth;
+        activeChairBaseSeatY = Math.max(0.32, rawSize.y * chairScale * 0.51);
       }
+      b.activeChairFrontDepth = activeChairFrontDepth;
+      b.activeChairBackDepth = activeChairBackDepth;
+      b.activeChairBaseSeatY = activeChairBaseSeatY;
 
       const distX = b.tableHalfExtents.x + activeChairFrontDepth + TABLE_KNEE_CLEARANCE;
       const distZ = b.tableHalfExtents.z + activeChairFrontDepth + TABLE_KNEE_CLEARANCE;
@@ -1787,9 +1803,7 @@ export const HomeRoomView: React.FC = () => {
         }
       }
 
-      if (refs.alexGroup) {
-        refs.alexGroup.position.z = getCharacterZForAnim(b, activeExtAnim);
-      }
+      fitCharacterAndChairs(activeExtAnim);
     }
   }, [effectiveSlots, lightColorId, slotsMeta, activeExtAnim, dbRoomItemsBySlot, modelLoadTick]);
 
@@ -2213,6 +2227,86 @@ export const HomeRoomView: React.FC = () => {
     );
   };
 
+  const fitCharacterAndChairs = (animId: 'none' | ExternalAnimId) => {
+    const refs = sceneRefs.current;
+    if (!refs || !refs.roomBounds) return;
+    const b = refs.roomBounds;
+    const charModel = refs.alexGroup;
+    const isSitting = animId === 'SittingLaughing' || animId === 'BreathingSittingLaughing';
+
+    let seatScale = 1;
+    if (isSitting && charModel) {
+      charModel.updateMatrixWorld(true);
+      let hipsBone: THREE.Object3D | null = null;
+      charModel.traverse((n) => {
+        if (!hipsBone && (n.name === 'J_Bip_C_Hips' || /hips/i.test(n.name))) {
+          hipsBone = n;
+        }
+      });
+      if (hipsBone) {
+        const hipsWorld = new THREE.Vector3();
+        (hipsBone as THREE.Object3D).getWorldPosition(hipsWorld);
+        const hipsHeightAboveMat = hipsWorld.y - b.matTopY;
+        const seatTargetY = THREE.MathUtils.clamp(hipsHeightAboveMat - 0.065, 0.34, 0.56);
+        seatScale = THREE.MathUtils.clamp(seatTargetY / Math.max(0.25, b.activeChairBaseSeatY), 0.72, 1.25);
+      }
+    }
+
+    const scaledFront = b.activeChairFrontDepth * seatScale;
+    const scaledBack = b.activeChairBackDepth * seatScale;
+    const distX = b.tableHalfExtents.x + scaledFront + TABLE_KNEE_CLEARANCE;
+    const distZ = b.tableHalfExtents.z + scaledFront + TABLE_KNEE_CLEARANCE;
+    const offsets = [
+      { dx: 0, dz: -distZ, rotY: 0 },
+      { dx: distX, dz: 0, rotY: -Math.PI / 2 },
+      { dx: 0, dz: distZ, rotY: Math.PI },
+      { dx: -distX, dz: 0, rotY: Math.PI / 2 },
+    ];
+
+    refs.tableChairs.forEach((chair, idx) => {
+      chair.scale.setScalar(seatScale);
+      const s = offsets[idx];
+      if (s) {
+        chair.position.set(b.tableCenter.x + s.dx, b.matTopY, b.tableCenter.z + s.dz);
+        chair.rotation.y = s.rotY;
+      }
+    });
+    let customIdx = 0;
+    refs.placedGroup.children.forEach((child) => {
+      if (child.userData.isCustomChair) {
+        child.scale.setScalar(seatScale);
+        const s = offsets[customIdx++];
+        if (s) {
+          child.position.set(b.tableCenter.x + s.dx, b.matTopY, b.tableCenter.z + s.dz);
+          child.rotation.y = s.rotY;
+        }
+      }
+    });
+
+    if (!charModel) return;
+    if (isSitting) {
+      charModel.updateMatrixWorld(true);
+      let hipsBone: THREE.Object3D | null = null;
+      charModel.traverse((n) => {
+        if (!hipsBone && (n.name === 'J_Bip_C_Hips' || /hips/i.test(n.name))) {
+          hipsBone = n;
+        }
+      });
+      const chairZ = b.tableCenter.z - distZ;
+      const targetHipsZ = chairZ - scaledBack + 0.12;
+      if (hipsBone) {
+        const hipsWorld = new THREE.Vector3();
+        (hipsBone as THREE.Object3D).getWorldPosition(hipsWorld);
+        const hipsOffsetZ = hipsWorld.z - charModel.position.z;
+        charModel.position.z = targetHipsZ - hipsOffsetZ;
+      } else {
+        charModel.position.z = targetHipsZ;
+      }
+    } else {
+      charModel.position.z = getCharacterZForAnim(b, animId);
+    }
+  };
+
   const playGroundedExternalAnimation = (
     animId: ExternalAnimId,
     charModel: THREE.Object3D,
@@ -2249,6 +2343,7 @@ export const HomeRoomView: React.FC = () => {
     action.reset().play();
     mixer.update(0);
     snapCharacterToMat(charModel, matTopY);
+    fitCharacterAndChairs(animId);
   };
 
   const handleToggleExtAnim = (animId: ExternalAnimId) => {
@@ -2260,7 +2355,7 @@ export const HomeRoomView: React.FC = () => {
     if (activeExtAnim === animId) {
       refs.alexMixer.stopAllAction();
       refs.alexGroup.position.y = matTopY;
-      refs.alexGroup.position.z = getCharacterZForAnim(refs.roomBounds, 'none');
+      fitCharacterAndChairs('none');
       setActiveExtAnim('none');
       showToast('T-Pose');
       return;
@@ -2275,6 +2370,7 @@ export const HomeRoomView: React.FC = () => {
       existing.reset().play();
       refs.alexMixer.update(0);
       snapCharacterToMat(refs.alexGroup, matTopY);
+      fitCharacterAndChairs(animId);
       setActiveExtAnim(animId);
       showToast(label);
       return;
