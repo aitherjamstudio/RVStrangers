@@ -574,7 +574,7 @@ function createNeutralGrainMap(srcMap: THREE.Texture | null): THREE.Texture | nu
   }
 }
 
-function brightenCustomAsset(root: THREE.Object3D) {
+function brightenCustomAsset(root: THREE.Object3D, envMap?: THREE.Texture | null) {
   root.traverse((child) => {
     if ((child as THREE.Mesh).isMesh) {
       const mesh = child as THREE.Mesh;
@@ -582,7 +582,10 @@ function brightenCustomAsset(root: THREE.Object3D) {
       const next = mats.map((m) => {
         if (!(m instanceof THREE.MeshStandardMaterial)) return m;
         const c = m.clone();
-        c.envMapIntensity = Math.max(c.envMapIntensity ?? 1, 1.4);
+        if (envMap) {
+          c.envMap = envMap;
+          c.envMapIntensity = 0.85;
+        }
         if (c.metalness > 0.6) {
           c.metalness = 0.5;
           c.roughness = Math.max(c.roughness, 0.35);
@@ -708,6 +711,7 @@ export const HomeRoomView: React.FC = () => {
     windowMesh: THREE.Mesh | null;
     defaultWindowMap: THREE.Texture | null;
     defaultWindowEmissiveMap: THREE.Texture | null;
+    customEnvMap: THREE.Texture | null;
     slotMarkersGroup: THREE.Group;
     slotMeshes: THREE.Mesh[];
     placedGroup: THREE.Group;
@@ -785,8 +789,6 @@ export const HomeRoomView: React.FC = () => {
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     const pmremGenerator = new THREE.PMREMGenerator(renderer);
     const roomEnvRT = pmremGenerator.fromScene(new RoomEnvironment(), 0.04);
-    scene.environment = roomEnvRT.texture;
-    scene.environmentIntensity = 0.55;
     renderer.toneMappingExposure = initial.exposure;
     container.appendChild(renderer.domElement);
 
@@ -853,6 +855,7 @@ export const HomeRoomView: React.FC = () => {
       windowMesh: null,
       defaultWindowMap: null,
       defaultWindowEmissiveMap: null,
+      customEnvMap: roomEnvRT.texture,
       slotMarkersGroup,
       slotMeshes,
       placedGroup,
@@ -1686,7 +1689,7 @@ export const HomeRoomView: React.FC = () => {
         const cached = roomModelCacheRef.current.get(fullUrl);
         if (cached) {
           mesh = cached.clone(true);
-          brightenCustomAsset(mesh);
+          brightenCustomAsset(mesh, refs.customEnvMap);
         } else {
           if (!loadingModelUrlsRef.current.has(fullUrl)) {
             loadingModelUrlsRef.current.add(fullUrl);
@@ -1763,7 +1766,7 @@ export const HomeRoomView: React.FC = () => {
         offsets.forEach((s, idx) => {
           const wrapper = new THREE.Group();
           const clone = customChairTemplate!.clone(true);
-          brightenCustomAsset(clone);
+          brightenCustomAsset(clone, refs.customEnvMap);
           clone.scale.setScalar(chairScale);
           clone.position.set(-rawCenter.x * chairScale, -rawBox.min.y * chairScale, -rawCenter.z * chairScale);
           wrapper.add(clone);
@@ -2353,8 +2356,8 @@ export const HomeRoomView: React.FC = () => {
         }
         const r = thumbRendererRef.current;
         const sc = new THREE.Scene();
-        if (sceneRefs.current?.scene.environment) {
-          sc.environment = sceneRefs.current.scene.environment;
+        if (sceneRefs.current?.customEnvMap) {
+          sc.environment = sceneRefs.current.customEnvMap;
           sc.environmentIntensity = 0.85;
         }
         sc.add(new THREE.AmbientLight(0xffffff, 1.45));
