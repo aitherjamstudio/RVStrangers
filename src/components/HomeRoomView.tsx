@@ -642,6 +642,10 @@ export const HomeRoomView: React.FC = () => {
   };
 
   const [isLoading, setIsLoading] = useState(true);
+  const [showLoaderOverlay, setShowLoaderOverlay] = useState(true);
+  const [roomBaseReady, setRoomBaseReady] = useState(false);
+  const [charReady, setCharReady] = useState(false);
+  const [dbReady, setDbReady] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [ownedRoomItems, setOwnedRoomItems] = useState<Set<string>>(new Set());
   const [dbRoomItemsBySlot, setDbRoomItemsBySlot] = useState<Record<string, SlotVariant[]>>({});
@@ -1110,8 +1114,6 @@ export const HomeRoomView: React.FC = () => {
         camState.targetPitch = defaultPitch;
         camera.rotation.set(camState.pitch, camState.yaw, 0, 'YXZ');
 
-        setIsLoading(false);
-
         // Place 4 chairs equally around the center table using dynamic table + chair bounds
         loader.load(
           `${baseUrl}3D/models/chair.glb?v=1`,
@@ -1141,6 +1143,7 @@ export const HomeRoomView: React.FC = () => {
             chairSpots.forEach((spot, idx) => {
               const chair = chairGltf.scene.clone(true);
               chair.name = `Table_Chair_0${idx + 1}`;
+              chair.visible = false; // Visibility controlled cleanly by effectiveSlots
               chair.position.set(tableCenter.x + spot.dx, matTopY, tableCenter.z + spot.dz);
               chair.rotation.y = spot.rotY;
               tableChairs.push(chair);
@@ -1162,12 +1165,14 @@ export const HomeRoomView: React.FC = () => {
               scene.add(chair);
             });
 
-            if (sceneRefs.current.alexGroup) {
-              sceneRefs.current.alexGroup.position.z = getCharacterZForAnim(sceneRefs.current.roomBounds, activeExtAnim);
-            }
+            setModelLoadTick((t) => t + 1);
+            setRoomBaseReady(true);
           },
           undefined,
-          (e) => console.warn('Could not load chair.glb:', e)
+          (e) => {
+            console.warn('Could not load chair.glb:', e);
+            setRoomBaseReady(true);
+          }
         );
 
         // Load active character into the room and start Breathing Idle when Room Editor is open
@@ -1239,10 +1244,14 @@ export const HomeRoomView: React.FC = () => {
                 matTopY,
                 animGltf.animations
               );
-            });
+              setCharReady(true);
+            }, undefined, () => setCharReady(true));
           },
           undefined,
-          (e) => console.warn(`Could not load ${dress.characterId}.glb:`, e)
+          (e) => {
+            console.warn(`Could not load ${dress.characterId}.glb:`, e);
+            setCharReady(true);
+          }
         );
       },
       undefined,
@@ -1846,11 +1855,36 @@ export const HomeRoomView: React.FC = () => {
       if (res.loadout?.lightColorId) {
         setLightColorId(res.loadout.lightColorId);
       }
+    }).finally(() => {
+      if (!cancelled) setDbReady(true);
     });
     return () => {
       cancelled = true;
     };
   }, [token]);
+
+  // Reveal the room smoothly only after base room, DB loadout, character, and equipped R2 assets are ready
+  useEffect(() => {
+    if (!isLoading) return;
+    if (roomBaseReady && charReady && dbReady && loadingModelUrlsRef.current.size === 0) {
+      const raf = requestAnimationFrame(() => setIsLoading(false));
+      return () => cancelAnimationFrame(raf);
+    }
+  }, [isLoading, roomBaseReady, charReady, dbReady, modelLoadTick, effectiveSlots]);
+
+  useEffect(() => {
+    const fallback = window.setTimeout(() => setIsLoading(false), 7000);
+    return () => window.clearTimeout(fallback);
+  }, []);
+
+  useEffect(() => {
+    if (isLoading) {
+      setShowLoaderOverlay(true);
+      return;
+    }
+    const timer = window.setTimeout(() => setShowLoaderOverlay(false), 520);
+    return () => window.clearTimeout(timer);
+  }, [isLoading]);
 
   // Hide the center table temporarily while inspecting Shoes in Edit Outfits
   useEffect(() => {
@@ -3334,10 +3368,14 @@ export const HomeRoomView: React.FC = () => {
         </div>
       )}
 
-      {isLoading && (
-        <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-[#120621]/90 backdrop-blur-sm z-30">
+      {showLoaderOverlay && (
+        <div
+          className={`absolute inset-0 flex flex-col items-center justify-center gap-2.5 bg-[#120621]/95 backdrop-blur-md z-30 transition-opacity duration-500 ease-out ${
+            isLoading ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
+          }`}
+        >
           <Loader2 className="w-7 h-7 text-accent-light animate-spin" />
-          <span className="text-xs font-bold text-purple-200/90">Loading Room...</span>
+          <span className="text-xs font-bold tracking-wide text-purple-200/90">Loading Room...</span>
         </div>
       )}
 
