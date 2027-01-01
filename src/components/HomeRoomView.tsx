@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import {
   Loader2,
   Plus,
@@ -137,63 +138,20 @@ const LIGHT_COLOR_OPTIONS: { id: string; label: string; color: number; price: st
 ];
 
 const SLOT_VARIANTS: Record<string, SlotVariant[]> = {
-  multi: [
-    { id: 'lamp', label: 'Table Lamp', emoji: '💡', color: 0xffd296, accent: 0xc79f56, price: '🪙 120' },
-    { id: 'books', label: 'Books Stack', emoji: '📚', color: 0x6d4c41, accent: 0x3e5c76, price: '🪙 80' },
-    { id: 'vase', label: 'Ceramic Vase', emoji: '🏺', color: 0xe6dfd5, accent: 0xb6895b, price: '🪙 100' },
-    { id: 'plant', label: 'Mini Plant', emoji: '🪴', color: 0x4b7f47, accent: 0xe6dfd5, price: '🪙 90' },
-    { id: 'mug', label: 'Coffee Mug', emoji: '☕', color: 0xf5f0e8, accent: 0x3b2618, price: '🪙 50' },
-  ],
-  seating: [
-    { id: 'linen_sofa', label: 'Linen Sofa', emoji: '🛋️', color: 0xe6dfd5, price: '🪙 350' },
-    { id: 'velvet_sofa', label: 'Velvet Purple', emoji: '💜', color: 0x7e3af2, price: '💎 25' },
-    { id: 'leather_sofa', label: 'Warm Leather', emoji: '🤎', color: 0x8b5a3c, price: '🪙 450' },
-  ],
+  multi: [],
+  seating: [],
   table_chairs: [
-    { id: 'default_wood', label: 'Default Wood', emoji: '🪑', color: 0x8b5a3c, accent: 0x3b5b7a, price: 'Free' },
-    { id: 'school_chair_01', label: 'School Chair', emoji: '🪑', color: 0x8b5a3c, price: '🪙 50', priceCurrency: 'COINS', priceAmount: 50, assetUrl: '/api/room-assets/chair/SchoolChair_01_lowpoly.glb' },
-    { id: 'walnut_leather', label: 'Walnut & Tan', emoji: '🤎', color: 0x4a2e1b, accent: 0x9c6644, price: '🪙 200' },
-    { id: 'matte_black', label: 'Matte Black', emoji: '🖤', color: 0x222228, accent: 0x475569, price: '🪙 250' },
-    { id: 'cream_gold', label: 'Cream & Gold', emoji: '🤍', color: 0xd4af37, accent: 0xf3ede2, price: '💎 20' },
-    { id: 'cyber_neon', label: 'Cyber Purple', emoji: '💜', color: 0x1e1b4b, accent: 0x9d50ff, price: '💎 30' },
+    { id: 'default_wood', label: 'Default Wood', emoji: '🪑', color: 0x8b5a3c, accent: 0x3b5b7a, price: 'Free', priceCurrency: 'NONE', priceAmount: 0 },
   ],
   desk: [
     { id: 'default_oak', label: 'Default Oak', emoji: '🪵', color: 0xc29568, price: 'Free', priceCurrency: 'NONE', priceAmount: 0 },
-    {
-      id: 'card_table_1',
-      label: 'Card Table 1',
-      emoji: '🃏',
-      color: 0xc29568,
-      price: '🪙 100',
-      priceCurrency: 'COINS',
-      priceAmount: 100,
-      assetUrl: '/api/room-assets/table/card_table_1.glb',
-    },
-    { id: 'table_2p', label: '2P Round Oak', emoji: '🪵', color: 0xa67c52, price: '🪙 250' },
-    { id: 'table_4p', label: '4P Square Slate', emoji: '⬛', color: 0x334155, price: '🪙 400' },
-    { id: 'table_8p', label: '8P Grand Lounge', emoji: '👑', color: 0x6d3b8e, price: '💎 30' },
   ],
-  tables: [
-    { id: 'oak', label: 'Natural Oak', emoji: '🪵', color: 0xb6895b, price: '🪙 200' },
-    { id: 'walnut', label: 'Dark Walnut', emoji: '🤎', color: 0x5c3d28, price: '🪙 240' },
-    { id: 'cream', label: 'Matte Cream', emoji: '🤍', color: 0xeae4dc, price: '🪙 220' },
-  ],
-  decor: [
-    { id: 'fiddle', label: 'Fiddle Leaf Fig', emoji: '🪴', color: 0x4b7f47, accent: 0xe6dfd5, price: '🪙 150' },
-    { id: 'monstera', label: 'Monstera Pot', emoji: '🌿', color: 0x2f6f4e, accent: 0x334155, price: '🪙 180' },
-    { id: 'olive', label: 'Olive Tree', emoji: '🫒', color: 0x6d8c5a, accent: 0xc2a88c, price: '💎 15' },
-  ],
+  tables: [],
+  decor: [],
   ceiling_light: [
-    { id: 'default_pendant', label: 'Default Pendant', emoji: '💡', color: 0xf5e6cc, accent: 0x26262b, price: 'Free' },
-    { id: 'warm_arc', label: 'Gold Chandelier', emoji: '✨', color: 0xffd296, accent: 0xc79f56, price: '🪙 300' },
-    { id: 'neon_tube', label: 'Neon Ring', emoji: '🔮', color: 0x38e1ff, accent: 0x1e1b4b, price: '💎 25' },
-    { id: 'brass_lamp', label: 'Minimal Spot', emoji: '🔦', color: 0xfde68a, accent: 0x334155, price: '🪙 200' },
+    { id: 'default_pendant', label: 'Default Pendant', emoji: '💡', color: 0xf5e6cc, accent: 0x26262b, price: 'Free', priceCurrency: 'NONE', priceAmount: 0 },
   ],
-  lighting: [
-    { id: 'warm_arc', label: 'Warm Arc Lamp', emoji: '💡', color: 0xffd296, accent: 0x26262b, price: '🪙 180' },
-    { id: 'neon_tube', label: 'Neon Glow Lamp', emoji: '✨', color: 0x38e1ff, accent: 0x1e1b4b, price: '💎 20' },
-    { id: 'brass_lamp', label: 'Brass Studio', emoji: '🔦', color: 0xfde68a, accent: 0xc79f56, price: '🪙 220' },
-  ],
+  lighting: [],
   fireplace: [
     { id: 'default_fire', label: 'Warm Fire', emoji: '🔥', color: 0xff7b29, accent: 0xffaa44, price: 'Free' },
     { id: 'golden_ember', label: 'Golden Ember', emoji: '✨', color: 0xfbbf24, accent: 0xf59e0b, price: '🪙 150' },
@@ -211,11 +169,6 @@ const SLOT_VARIANTS: Record<string, SlotVariant[]> = {
   ],
   window_view: [
     { id: 'default_garden', label: 'Default Garden', emoji: '🌳', color: 0x4ade80, price: 'Free', priceCurrency: 'NONE', priceAmount: 0 },
-    { id: 'window_view_1', label: 'Window View 1', emoji: '🌄', color: 0x38bdf8, price: '🪙 50', priceCurrency: 'COINS', priceAmount: 50, assetUrl: '/api/room-assets/wallandwindow/window_view_1.webp' },
-    { id: 'window_view_2', label: 'Window View 2', emoji: '🌅', color: 0xfb923c, price: '🪙 50', priceCurrency: 'COINS', priceAmount: 50, assetUrl: '/api/room-assets/wallandwindow/window_view_2.webp' },
-    { id: 'window_view_3', label: 'Window View 3', emoji: '🌿', color: 0x4ade80, price: '🪙 50', priceCurrency: 'COINS', priceAmount: 50, assetUrl: '/api/room-assets/wallandwindow/window_view_3.webp' },
-    { id: 'window_view_4', label: 'Window View 4', emoji: '🌃', color: 0xa855f7, price: '🪙 50', priceCurrency: 'COINS', priceAmount: 50, assetUrl: '/api/room-assets/wallandwindow/window_view_4.webp' },
-    { id: 'window_view_5', label: 'Window View 5', emoji: '🌸', color: 0xf43f5e, price: '🪙 50', priceCurrency: 'COINS', priceAmount: 50, assetUrl: '/api/room-assets/wallandwindow/window_view_5.webp' },
   ],
   walls_color: [
     { id: 'default_plaster', label: 'Default Plaster', emoji: '🧱', color: 0xffffff, price: 'Free' },
@@ -225,11 +178,7 @@ const SLOT_VARIANTS: Record<string, SlotVariant[]> = {
     { id: 'midnight_slate', label: 'Slate Blue', emoji: '🌑', color: 0x7c859e, price: '🪙 180' },
     { id: 'warm_sand', label: 'Warm Sand', emoji: '🏖️', color: 0xf2e3ce, price: '🪙 120' },
   ],
-  walls: [
-    { id: 'abstract', label: 'Abstract Art', emoji: '🖼️', color: 0xdfd3c3, accent: 0xb6895b, price: '🪙 140' },
-    { id: 'neon_art', label: 'Neon Canvas', emoji: '🟣', color: 0x9d50ff, accent: 0x18181b, price: '💎 15' },
-    { id: 'mirror', label: 'Modern Mirror', emoji: '🪞', color: 0xcbd5e1, accent: 0xc79f56, price: '🪙 200' },
-  ],
+  walls: [],
   center_mat: [
     { id: 'default_mat', label: 'Default Sand', emoji: '🧶', color: 0xc9bfa8, price: 'Free' },
     { id: 'soft_cream', label: 'Soft Cream', emoji: '🤍', color: 0xf4efe6, price: '🪙 120' },
@@ -430,6 +379,7 @@ function classifySlot(slotName: string): {
   if (n.includes('multi_table')) return { label: 'Table Top', category: 'multi', variantGroup: 'multi', emoji: '💡', anchorType: 'floor' };
   if (n.includes('multi_cupboard')) return { label: `Cupboard ${slotName.slice(-2)}`, category: 'multi', variantGroup: 'multi', emoji: '📚', anchorType: 'floor' };
   if (n.includes('multi_shelf')) return { label: `Shelf ${slotName.slice(-2)}`, category: 'multi', variantGroup: 'multi', emoji: '🏺', anchorType: 'floor' };
+  if (n.includes('table_chairs')) return { label: 'Table Chairs', category: 'seating', variantGroup: 'table_chairs', emoji: '🪑', anchorType: 'floor' };
   if (n.includes('sofa')) return { label: 'Sofa', category: 'seating', variantGroup: 'seating', emoji: '🛋️', anchorType: 'floor' };
   if (n.includes('chair')) return { label: `Chair ${slotName.slice(-2)}`, category: 'seating', variantGroup: 'seating', emoji: '🪑', anchorType: 'floor' };
   if (n.includes('desk')) return { label: 'Card Table', category: 'tables', variantGroup: 'desk', emoji: '🪵', anchorType: 'floor' };
@@ -438,7 +388,6 @@ function classifySlot(slotName: string): {
   if (n.includes('plant')) return { label: `Plant ${slotName.slice(-2)}`, category: 'decor', variantGroup: 'decor', emoji: '🪴', anchorType: 'floor' };
   if (n.includes('ceiling_light')) return { label: 'Ceiling Light', category: 'lighting', variantGroup: 'ceiling_light', emoji: '✨', anchorType: 'ceiling' };
   if (n.includes('fireplace')) return { label: 'Fireplace Fire', category: 'lighting', variantGroup: 'fireplace', emoji: '🔥', anchorType: 'floor' };
-  if (n.includes('table_chairs')) return { label: 'Table Chairs', category: 'seating', variantGroup: 'table_chairs', emoji: '🪑', anchorType: 'floor' };
   if (n.includes('curtain')) return { label: 'Curtain Color', category: 'walls', variantGroup: 'curtains', emoji: '🪟', anchorType: 'wall' };
   if (n.includes('window_view')) return { label: 'Window View', category: 'walls', variantGroup: 'window_view', emoji: '🌄', anchorType: 'wall' };
   if (n.includes('slot_walls')) return { label: 'Wall Color', category: 'walls', variantGroup: 'walls_color', emoji: '🎨', anchorType: 'wall' };
@@ -623,6 +572,27 @@ function createNeutralGrainMap(srcMap: THREE.Texture | null): THREE.Texture | nu
   } catch {
     return null;
   }
+}
+
+function brightenCustomAsset(root: THREE.Object3D) {
+  root.traverse((child) => {
+    if ((child as THREE.Mesh).isMesh) {
+      const mesh = child as THREE.Mesh;
+      const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      const next = mats.map((m) => {
+        if (!(m instanceof THREE.MeshStandardMaterial)) return m;
+        const c = m.clone();
+        c.envMapIntensity = Math.max(c.envMapIntensity ?? 1, 1.4);
+        if (c.metalness > 0.6) {
+          c.metalness = 0.5;
+          c.roughness = Math.max(c.roughness, 0.35);
+        }
+        c.needsUpdate = true;
+        return c;
+      });
+      mesh.material = Array.isArray(mesh.material) ? next : next[0];
+    }
+  });
 }
 
 function applySurfaceVariant(entries: SurfaceMaterialEntry[], isDefault: boolean, colorHex: number) {
@@ -813,6 +783,10 @@ export const HomeRoomView: React.FC = () => {
     renderer.setSize(width, height);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    const pmremGenerator = new THREE.PMREMGenerator(renderer);
+    const roomEnvRT = pmremGenerator.fromScene(new RoomEnvironment(), 0.04);
+    scene.environment = roomEnvRT.texture;
+    scene.environmentIntensity = 0.55;
     renderer.toneMappingExposure = initial.exposure;
     container.appendChild(renderer.domElement);
 
@@ -1431,6 +1405,8 @@ export const HomeRoomView: React.FC = () => {
       if (renderer.domElement.parentNode === container) {
         container.removeChild(renderer.domElement);
       }
+      roomEnvRT.dispose();
+      pmremGenerator.dispose();
       renderer.dispose();
       if (thumbRendererRef.current) {
         thumbRendererRef.current.dispose();
@@ -1710,6 +1686,7 @@ export const HomeRoomView: React.FC = () => {
         const cached = roomModelCacheRef.current.get(fullUrl);
         if (cached) {
           mesh = cached.clone(true);
+          brightenCustomAsset(mesh);
         } else {
           if (!loadingModelUrlsRef.current.has(fullUrl)) {
             loadingModelUrlsRef.current.add(fullUrl);
@@ -1786,6 +1763,7 @@ export const HomeRoomView: React.FC = () => {
         offsets.forEach((s, idx) => {
           const wrapper = new THREE.Group();
           const clone = customChairTemplate!.clone(true);
+          brightenCustomAsset(clone);
           clone.scale.setScalar(chairScale);
           clone.position.set(-rawCenter.x * chairScale, -rawBox.min.y * chairScale, -rawCenter.z * chairScale);
           wrapper.add(clone);
@@ -2375,6 +2353,10 @@ export const HomeRoomView: React.FC = () => {
         }
         const r = thumbRendererRef.current;
         const sc = new THREE.Scene();
+        if (sceneRefs.current?.scene.environment) {
+          sc.environment = sceneRefs.current.scene.environment;
+          sc.environmentIntensity = 0.85;
+        }
         sc.add(new THREE.AmbientLight(0xffffff, 1.45));
         const dir = new THREE.DirectionalLight(0xfff5e6, 2.0);
         dir.position.set(2, 3, 2);
@@ -2834,6 +2816,11 @@ export const HomeRoomView: React.FC = () => {
             )}
 
             <div className="relative">
+              {selectedVariants.length === 0 ? (
+                <div className="py-5 px-4 text-center text-xs font-semibold text-slate-500">
+                  No items available for this slot yet.
+                </div>
+              ) : (
               <div
                 ref={slotScrollRef}
                 onScroll={syncSlotScrollEdges}
@@ -2913,6 +2900,7 @@ export const HomeRoomView: React.FC = () => {
                   );
                 })}
               </div>
+              )}
 
               {slotScrollEdges.canLeft && (
                 <button
