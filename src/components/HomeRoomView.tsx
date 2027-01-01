@@ -572,6 +572,75 @@ function createVariantMesh(slot: SlotMeta, variant: SlotVariant): THREE.Group {
   return group;
 }
 
+type SurfaceMaterialEntry = {
+  mat: THREE.MeshStandardMaterial;
+  defaultHex: number;
+  defaultMap: THREE.Texture | null;
+  neutralMap: THREE.Texture | null;
+};
+
+function createNeutralGrainMap(srcMap: THREE.Texture | null): THREE.Texture | null {
+  if (!srcMap || !srcMap.image) return null;
+  try {
+    const img = srcMap.image as HTMLImageElement | HTMLCanvasElement | ImageBitmap;
+    const srcW = (img as any).width || 256;
+    const srcH = (img as any).height || 256;
+    const w = Math.min(512, Math.max(1, srcW));
+    const h = Math.min(512, Math.max(1, srcH));
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+    ctx.drawImage(img as CanvasImageSource, 0, 0, w, h);
+    const imgData = ctx.getImageData(0, 0, w, h);
+    const data = imgData.data;
+    let sumLum = 0;
+    const count = w * h;
+    for (let i = 0; i < data.length; i += 4) {
+      sumLum += 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+    }
+    const avgLum = sumLum / Math.max(1, count);
+    const gain = avgLum > 1 ? 236 / avgLum : 1;
+    for (let i = 0; i < data.length; i += 4) {
+      const lum = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+      const v = Math.min(255, Math.max(0, Math.round(lum * gain)));
+      data[i] = v;
+      data[i + 1] = v;
+      data[i + 2] = v;
+    }
+    ctx.putImageData(imgData, 0, 0);
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.wrapS = srcMap.wrapS;
+    tex.wrapT = srcMap.wrapT;
+    tex.repeat.copy(srcMap.repeat);
+    tex.offset.copy(srcMap.offset);
+    tex.rotation = srcMap.rotation;
+    tex.flipY = srcMap.flipY;
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.needsUpdate = true;
+    return tex;
+  } catch {
+    return null;
+  }
+}
+
+function applySurfaceVariant(entries: SurfaceMaterialEntry[], isDefault: boolean, colorHex: number) {
+  entries.forEach((entry) => {
+    if (isDefault) {
+      entry.mat.map = entry.defaultMap;
+      entry.mat.color.setHex(entry.defaultHex);
+    } else {
+      if (!entry.neutralMap && entry.defaultMap) {
+        entry.neutralMap = createNeutralGrainMap(entry.defaultMap);
+      }
+      entry.mat.map = entry.neutralMap;
+      entry.mat.color.setHex(colorHex);
+    }
+    entry.mat.needsUpdate = true;
+  });
+}
+
 export const HomeRoomView: React.FC = () => {
   const { setScreen, showToast, token, isGuest } = useGameStore();
   const mountRef = useRef<HTMLDivElement>(null);
@@ -656,9 +725,9 @@ export const HomeRoomView: React.FC = () => {
     ceilingLight: THREE.PointLight;
     accentLight: THREE.PointLight;
     downlightMaterials: THREE.MeshStandardMaterial[];
-    wallMaterials: THREE.MeshStandardMaterial[];
-    curtainMaterials: THREE.MeshStandardMaterial[];
-    matMaterials: { mat: THREE.MeshStandardMaterial; defaultHex: number }[];
+    wallMaterials: SurfaceMaterialEntry[];
+    curtainMaterials: SurfaceMaterialEntry[];
+    matMaterials: SurfaceMaterialEntry[];
     fireMaterials: THREE.MeshStandardMaterial[];
     fireMeshes: THREE.Mesh[];
     defaultPendantMeshes: THREE.Object3D[];
@@ -668,6 +737,7 @@ export const HomeRoomView: React.FC = () => {
     tableChairs: THREE.Object3D[];
     windowMesh: THREE.Mesh | null;
     defaultWindowMap: THREE.Texture | null;
+    defaultWindowEmissiveMap: THREE.Texture | null;
     slotMarkersGroup: THREE.Group;
     slotMeshes: THREE.Mesh[];
     placedGroup: THREE.Group;
@@ -765,9 +835,9 @@ export const HomeRoomView: React.FC = () => {
     scene.add(accentLight);
 
     const downlightMaterials: THREE.MeshStandardMaterial[] = [];
-    const wallMaterials: THREE.MeshStandardMaterial[] = [];
-    const curtainMaterials: THREE.MeshStandardMaterial[] = [];
-    const matMaterials: { mat: THREE.MeshStandardMaterial; defaultHex: number }[] = [];
+    const wallMaterials: SurfaceMaterialEntry[] = [];
+    const curtainMaterials: SurfaceMaterialEntry[] = [];
+    const matMaterials: SurfaceMaterialEntry[] = [];
     const fireMaterials: THREE.MeshStandardMaterial[] = [];
     const fireMeshes: THREE.Mesh[] = [];
     const defaultPendantMeshes: THREE.Object3D[] = [];
@@ -808,6 +878,7 @@ export const HomeRoomView: React.FC = () => {
       tableChairs,
       windowMesh: null,
       defaultWindowMap: null,
+      defaultWindowEmissiveMap: null,
       slotMarkersGroup,
       slotMeshes,
       placedGroup,
@@ -925,26 +996,24 @@ export const HomeRoomView: React.FC = () => {
             const mesh = child as THREE.Mesh;
             const nameLower = mesh.name.toLowerCase();
             const mats = mesh.material ? (Array.isArray(mesh.material) ? mesh.material : [mesh.material]) : [];
+            const registerSurface = (list: SurfaceMaterialEntry[], m: THREE.Material) => {
+              if (m instanceof THREE.MeshStandardMaterial && !list.some((e) => e.mat === m)) {
+                list.push({
+                  mat: m,
+                  defaultHex: m.color.getHex(),
+                  defaultMap: m.map ?? null,
+                  neutralMap: null,
+                });
+              }
+            };
             if (nameLower.startsWith('wall_')) {
-              mats.forEach((m) => {
-                if (m instanceof THREE.MeshStandardMaterial && !wallMaterials.includes(m)) {
-                  wallMaterials.push(m);
-                }
-              });
+              mats.forEach((m) => registerSurface(wallMaterials, m));
             }
             if (nameLower.startsWith('curtain_')) {
-              mats.forEach((m) => {
-                if (m instanceof THREE.MeshStandardMaterial && !curtainMaterials.includes(m)) {
-                  curtainMaterials.push(m);
-                }
-              });
+              mats.forEach((m) => registerSurface(curtainMaterials, m));
             }
             if (nameLower === 'center_mat' || mesh.parent?.name.toLowerCase() === 'center_mat') {
-              mats.forEach((m) => {
-                if (m instanceof THREE.MeshStandardMaterial && !matMaterials.some((entry) => entry.mat === m)) {
-                  matMaterials.push({ mat: m, defaultHex: m.color.getHex() });
-                }
-              });
+              mats.forEach((m) => registerSurface(matMaterials, m));
             }
             if (nameLower.includes('fireplace_flame')) {
               fireMeshes.push(mesh);
@@ -965,6 +1034,7 @@ export const HomeRoomView: React.FC = () => {
               const firstMat = mats[0];
               if (firstMat instanceof THREE.MeshStandardMaterial) {
                 sceneRefs.current.defaultWindowMap = firstMat.map ?? null;
+                sceneRefs.current.defaultWindowEmissiveMap = firstMat.emissiveMap ?? null;
               }
             }
             const isLightFixture =
@@ -1478,19 +1548,17 @@ export const HomeRoomView: React.FC = () => {
     // Apply built-in feature customizations (including live previews)
     const wallVar = SLOT_VARIANTS.walls_color.find((v) => v.id === effectiveSlots.SLOT_walls);
     if (wallVar) {
-      refs.wallMaterials.forEach((m) => m.color.setHex(wallVar.color));
+      applySurfaceVariant(refs.wallMaterials, wallVar.id === 'default_plaster', wallVar.color);
     }
 
     const matVar = SLOT_VARIANTS.center_mat.find((v) => v.id === effectiveSlots.SLOT_center_mat);
     if (matVar) {
-      refs.matMaterials.forEach(({ mat, defaultHex }) => {
-        mat.color.setHex(matVar.id === 'default_mat' ? defaultHex : matVar.color);
-      });
+      applySurfaceVariant(refs.matMaterials, matVar.id === 'default_mat', matVar.color);
     }
 
     const curtainVar = SLOT_VARIANTS.curtains.find((v) => v.id === effectiveSlots.SLOT_curtains);
     if (curtainVar) {
-      refs.curtainMaterials.forEach((m) => m.color.setHex(curtainVar.color));
+      applySurfaceVariant(refs.curtainMaterials, curtainVar.id === 'default_charcoal', curtainVar.color);
     }
 
     const fireId = effectiveSlots.SLOT_fireplace || 'default_fire';
@@ -1548,6 +1616,7 @@ export const HomeRoomView: React.FC = () => {
       if (wMat instanceof THREE.MeshStandardMaterial) {
         if (viewId === 'default_garden') {
           wMat.map = refs.defaultWindowMap;
+          wMat.emissiveMap = refs.defaultWindowEmissiveMap ?? refs.defaultWindowMap;
           wMat.needsUpdate = true;
         } else {
           const windowVariants = [
@@ -1562,6 +1631,9 @@ export const HomeRoomView: React.FC = () => {
             const cachedTex = windowTexCacheRef.current.get(fullUrl);
             if (cachedTex) {
               wMat.map = cachedTex;
+              wMat.emissiveMap = cachedTex;
+              wMat.color.setHex(0xffffff);
+              wMat.emissive.setHex(0xffffff);
               wMat.needsUpdate = true;
             } else if (!loadingModelUrlsRef.current.has(fullUrl)) {
               loadingModelUrlsRef.current.add(fullUrl);
@@ -1586,7 +1658,9 @@ export const HomeRoomView: React.FC = () => {
               );
             }
           } else {
-            wMat.map = createWindowViewTexture(viewId);
+            const fallbackTex = createWindowViewTexture(viewId);
+            wMat.map = fallbackTex;
+            wMat.emissiveMap = fallbackTex;
             wMat.needsUpdate = true;
           }
         }
