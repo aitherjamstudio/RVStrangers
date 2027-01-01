@@ -100,12 +100,19 @@ export async function startLiveFaceTracker(
       yaw: 0,
       roll: 0,
       morphs: {
-        Fcl_ALL_Joy: 0,
-        Fcl_ALL_Surprised: 0,
-        Fcl_ALL_Fun: 0,
-        Fcl_ALL_Angry: 0,
-        Fcl_ALL_Sorrow: 0,
-        Fcl_EYE_Close: 0,
+        Fcl_EYE_Close_L: 0,
+        Fcl_EYE_Close_R: 0,
+        Fcl_EYE_Surprised: 0,
+        Fcl_BRW_Surprised: 0,
+        Fcl_BRW_Angry: 0,
+        Fcl_BRW_Sorrow: 0,
+        Fcl_MTH_A: 0,
+        Fcl_MTH_I: 0,
+        Fcl_MTH_U: 0,
+        Fcl_MTH_E: 0,
+        Fcl_MTH_O: 0,
+        Fcl_MTH_Fun: 0,
+        Fcl_MTH_Sorrow: 0,
       },
     };
 
@@ -144,45 +151,41 @@ export async function startLiveFaceTracker(
           const smile = ((bs.mouthSmileLeft || 0) + (bs.mouthSmileRight || 0)) * 0.5;
           const jawOpen = bs.jawOpen || 0;
           const mouthFunnel = bs.mouthFunnel || 0;
+          const mouthPucker = bs.mouthPucker || 0;
+          const mouthStretch = ((bs.mouthStretchLeft || 0) + (bs.mouthStretchRight || 0)) * 0.5;
           const browUp = bs.browInnerUp || 0;
           const browDown = ((bs.browDownLeft || 0) + (bs.browDownRight || 0)) * 0.5;
           const frown = ((bs.mouthFrownLeft || 0) + (bs.mouthFrownRight || 0)) * 0.5;
-          const blink = ((bs.eyeBlinkLeft || 0) + (bs.eyeBlinkRight || 0)) * 0.5;
+          const blinkL = bs.eyeBlinkLeft || 0;
+          const blinkR = bs.eyeBlinkRight || 0;
+          const eyeWide = ((bs.eyeWideLeft || 0) + (bs.eyeWideRight || 0)) * 0.5;
 
-          // Sensitive mouth-open curve for talking (speech jawOpen is typically 0.06..0.30)
-          const talkOpen = deadzone(jawOpen + mouthFunnel * 0.25, 0.06, 0.36);
-          const rawSurprised = Math.max(talkOpen, deadzone(browUp, 0.35, 0.75) * 0.75);
-          const rawSmile = deadzone(smile, 0.24, 0.65);
-          const rawJoy = smile > 0.55 && jawOpen > 0.20 ? deadzone(smile, 0.55, 0.84) : 0;
-          const rawAngry = deadzone(browDown, 0.28, 0.68);
-          const rawSorrow = deadzone(frown, 0.28, 0.68);
-          const rawBlink = deadzone(blink, 0.34, 0.72);
-
-          // Blend talking mouth cleanly: if smiling while talking use Fun, otherwise Surprised (open mouth + open eyes)
-          const candidates: [string, number][] = [
-            ['Fcl_ALL_Surprised', rawSurprised * (1 - rawSmile * 0.4)],
-            ['Fcl_ALL_Fun', Math.max(rawSmile, rawSmile * 0.6 + talkOpen * 0.65)],
-            ['Fcl_ALL_Joy', rawJoy],
-            ['Fcl_ALL_Angry', rawAngry],
-            ['Fcl_ALL_Sorrow', rawSorrow],
-          ];
-          candidates.sort((a, b) => b[1] - a[1]);
-          const [topKey, topVal] = candidates[0];
+          // Independent Eyes, Brows, and Mouth visemes (never interfere with each other)
+          const openA = deadzone(jawOpen, 0.06, 0.36);
+          const shapeO = deadzone(mouthFunnel, 0.14, 0.52) * clamp(0.4 + openA, 0, 1);
+          const shapeU = deadzone(mouthPucker, 0.22, 0.62) * (1 - openA * 0.6);
+          const shapeE = deadzone(mouthStretch, 0.16, 0.52) * clamp(0.35 + openA, 0, 1);
+          const smileMth = deadzone(smile, 0.20, 0.62);
+          const shapeI = smileMth * (1 - openA * 0.7) * 0.45;
 
           const targets: Record<string, number> = {
-            Fcl_ALL_Joy: 0,
-            Fcl_ALL_Surprised: 0,
-            Fcl_ALL_Fun: 0,
-            Fcl_ALL_Angry: 0,
-            Fcl_ALL_Sorrow: 0,
-            Fcl_EYE_Close: rawBlink,
+            Fcl_EYE_Close_L: deadzone(blinkL, 0.34, 0.72),
+            Fcl_EYE_Close_R: deadzone(blinkR, 0.34, 0.72),
+            Fcl_EYE_Surprised: deadzone(eyeWide, 0.28, 0.68),
+            Fcl_BRW_Surprised: deadzone(browUp, 0.24, 0.65),
+            Fcl_BRW_Angry: deadzone(browDown, 0.26, 0.66),
+            Fcl_BRW_Sorrow: deadzone(frown, 0.32, 0.72) * 0.6,
+            Fcl_MTH_A: clamp(openA * (1 - shapeO * 0.55) * (1 - shapeE * 0.4), 0, 1),
+            Fcl_MTH_O: clamp(shapeO, 0, 1),
+            Fcl_MTH_U: clamp(shapeU, 0, 1),
+            Fcl_MTH_E: clamp(shapeE, 0, 1),
+            Fcl_MTH_I: clamp(shapeI, 0, 1),
+            Fcl_MTH_Fun: clamp(smileMth * (1 - openA * 0.5), 0, 1),
+            Fcl_MTH_Sorrow: deadzone(frown, 0.28, 0.68) * (1 - openA * 0.6),
           };
-          if (topVal > 0.03) {
-            targets[topKey] = topVal;
-          }
           for (const key of Object.keys(smooth.morphs)) {
-            const isMouth = key === 'Fcl_ALL_Surprised' || key === 'Fcl_ALL_Fun';
-            smooth.morphs[key] = lerp(smooth.morphs[key], targets[key] ?? 0, isMouth ? 0.68 : 0.45);
+            const isMouth = key.startsWith('Fcl_MTH_');
+            smooth.morphs[key] = lerp(smooth.morphs[key], targets[key] ?? 0, isMouth ? 0.70 : 0.48);
           }
         }
 
