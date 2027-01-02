@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { Mic, MicOff, Video, Gamepad2, LogOut, Loader2, Radio, Send } from 'lucide-react';
+import { Mic, MicOff, Video, Gamepad2, LogOut, Loader2, Radio, Send, Eye } from 'lucide-react';
+import { VirtualJoystick } from './VirtualJoystick';
 import { useGameStore } from '../store/useGameStore';
 import { LiveRoomRTC, LiveRoomPeer } from '../utils/liveRoomRTC';
 import { createAudioLipSync, AudioLipSyncSampler } from '../utils/audioLipSync';
@@ -75,6 +76,7 @@ export const LiveStrangerRoom: React.FC<LiveStrangerRoomProps> = ({ roomId, onEx
   const liveStopRef = useRef<(() => void) | null>(null);
   const audioCtxRef = useRef<AudioContext | null>(null);
   const selfLipRef = useRef<AudioLipSyncSampler | null>(null);
+  const lookInputRef = useRef({ yaw: 0, pitch: 0 });
   const selfFaceRef = useRef<LiveFaceState>({
     pitch: 0,
     yaw: 0,
@@ -557,14 +559,6 @@ export const LiveStrangerRoom: React.FC<LiveStrangerRoomProps> = ({ roomId, onEx
     };
     window.addEventListener('resize', onResize);
 
-    const shapeHeadLook = (val: number, dead: number, gain: number, boost: number, maxOut: number) => {
-      const abs = Math.abs(val);
-      if (abs <= dead) return 0;
-      const d = abs - dead;
-      const mag = Math.min(maxOut, d * gain + d * d * boost);
-      return val < 0 ? -mag : mag;
-    };
-
     const clock = new THREE.Clock();
     let raf = 0;
     const animate = () => {
@@ -572,15 +566,16 @@ export const LiveStrangerRoom: React.FC<LiveStrangerRoomProps> = ({ roomId, onEx
       raf = requestAnimationFrame(animate);
       const dt = Math.min(clock.getDelta(), 0.05);
 
-      // In Live Mode, head rotation moves your first-person POV camera (inverted from mirror yaw; medium head tilt = full look)
-      const headYaw =
-        roomModeRef.current === 'live' ? -shapeHeadLook(selfFaceRef.current.yaw, 0.025, 2.4, 2.0, 1.2) : 0;
-      const headPitch =
-        roomModeRef.current === 'live' ? -shapeHeadLook(selfFaceRef.current.pitch, 0.02, 2.1, 1.4, 0.5) : 0;
-      const targetYaw = dragYaw + headYaw;
-      const targetPitch = dragPitch + headPitch;
-      povYaw = lerp(povYaw, Math.max(-1.25, Math.min(1.25, targetYaw)), 0.3);
-      povPitch = lerp(povPitch, Math.max(-0.55, Math.min(0.45, targetPitch)), 0.3);
+      // Look around via bottom-right LOOK joystick (or drag on screen) in both Live and Control modes
+      const look = lookInputRef.current;
+      if (look.yaw !== 0) {
+        dragYaw = Math.max(-1.25, Math.min(1.25, dragYaw + look.yaw * 1.65 * dt));
+      }
+      if (look.pitch !== 0) {
+        dragPitch = Math.max(-0.55, Math.min(0.45, dragPitch + look.pitch * 1.25 * dt));
+      }
+      povYaw = lerp(povYaw, dragYaw, 0.28);
+      povPitch = lerp(povPitch, dragPitch, 0.28);
       camera.rotation.set(povPitch, povYaw, 0, 'YXZ');
 
       avatars.forEach((av) => applyAvatarFrame(av, dt));
@@ -732,9 +727,9 @@ export const LiveStrangerRoom: React.FC<LiveStrangerRoomProps> = ({ roomId, onEx
         </div>
       )}
 
-      {/* Bottom Controls: Live Mode vs Control Mode */}
+      {/* Bottom Controls: Live Mode vs Control Mode + shared bottom-right LOOK controller */}
       {roomMode === 'live' ? (
-        <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-20 flex items-center gap-3">
+        <div className="fixed bottom-6 left-4 sm:left-1/2 sm:-translate-x-1/2 z-20 flex items-center gap-3">
           <button
             onClick={handleToggleMic}
             className={`px-5 py-2.5 rounded-full text-xs font-extrabold border shadow-xl flex items-center gap-2 transition-all active:scale-95 ${
@@ -748,13 +743,13 @@ export const LiveStrangerRoom: React.FC<LiveStrangerRoomProps> = ({ roomId, onEx
           </button>
         </div>
       ) : (
-        <div className="fixed bottom-4 inset-x-3 max-w-md mx-auto z-20 flex flex-col gap-2">
-          <div className="flex items-center justify-center gap-1.5">
+        <div className="fixed bottom-4 left-3 right-36 sm:right-40 max-w-md z-20 flex flex-col gap-2">
+          <div className="flex items-center flex-wrap gap-1.5">
             {CONTROL_EMOTES.map((em) => (
               <button
                 key={em.id}
                 onClick={() => handleSendEmote(em.id)}
-                className="px-3 py-1.5 rounded-full bg-[#1D1234]/90 hover:bg-[#2A1A4A] text-white text-[11px] font-bold border border-white/20 shadow-lg flex items-center gap-1 active:scale-95 transition-all"
+                className="px-2.5 py-1 rounded-full bg-[#1D1234]/90 hover:bg-[#2A1A4A] text-white text-[11px] font-bold border border-white/20 shadow-lg flex items-center gap-1 active:scale-95 transition-all"
               >
                 <span>{em.emoji}</span>
                 <span>{em.label}</span>
@@ -769,11 +764,11 @@ export const LiveStrangerRoom: React.FC<LiveStrangerRoomProps> = ({ roomId, onEx
               onChange={(e) => setChatText(e.target.value)}
               placeholder="Type a message (no mic)..."
               maxLength={300}
-              className="flex-1 px-4 py-2.5 rounded-full bg-[#120A22]/90 border border-white/25 text-white placeholder-purple-200/50 text-xs font-semibold focus:outline-none focus:border-cyan-400"
+              className="flex-1 min-w-0 px-3.5 py-2.5 rounded-full bg-[#120A22]/90 border border-white/25 text-white placeholder-purple-200/50 text-xs font-semibold focus:outline-none focus:border-cyan-400"
             />
             <button
               type="submit"
-              className="w-10 h-10 rounded-full bg-gradient-to-r from-[#38E1FF] to-[#9D50FF] text-white flex items-center justify-center shadow-lg active:scale-95 transition-all"
+              className="w-10 h-10 shrink-0 rounded-full bg-gradient-to-r from-[#38E1FF] to-[#9D50FF] text-white flex items-center justify-center shadow-lg active:scale-95 transition-all"
               title="Send"
             >
               <Send className="w-4 h-4" />
@@ -781,6 +776,19 @@ export const LiveStrangerRoom: React.FC<LiveStrangerRoomProps> = ({ roomId, onEx
           </form>
         </div>
       )}
+
+      {/* Bottom-Right LOOK Controller (both Live & Control modes) */}
+      <div className="fixed bottom-4 right-3 sm:right-5 z-20 pointer-events-auto">
+        <VirtualJoystick
+          label="LOOK"
+          icon={<Eye className="w-4 h-4 text-white" />}
+          accentClass="from-[#9D50FF] to-[#EC4899]"
+          onChange={(nx, ny) => {
+            lookInputRef.current.yaw = -nx;
+            lookInputRef.current.pitch = ny;
+          }}
+        />
+      </div>
 
       {isLoading && (
         <div className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-2.5 bg-[#130824]/95">
