@@ -16,6 +16,7 @@ export interface LiveRoomRTCCallbacks {
   onPeerFace: (userId: string, state: LiveFaceState) => void;
   onChatMessage?: (fromUserId: string, name: string, text: string) => void;
   onEmote?: (fromUserId: string, emoteId: string) => void;
+  onLocalStream?: (stream: MediaStream) => void;
   onStatus?: (status: string) => void;
 }
 
@@ -111,6 +112,9 @@ export class LiveRoomRTC {
           },
           video: false,
         });
+        if (this.localStream) {
+          this.callbacks.onLocalStream?.(this.localStream);
+        }
       }
     } catch {
       this.callbacks.onStatus?.('Mic blocked — listening only');

@@ -1308,17 +1308,22 @@ export const HomeRoomView: React.FC = () => {
           neckBone.quaternion.multiply(qNeck);
         }
         const qEye = new THREE.Quaternion().setFromEuler(
-          new THREE.Euler(lf.eyePitch, lf.eyeYaw, 0, 'YXZ')
+          new THREE.Euler(
+            Math.max(-0.09, Math.min(0.09, lf.eyePitch)),
+            Math.max(-0.12, Math.min(0.12, lf.eyeYaw)),
+            0,
+            'YXZ'
+          )
         );
         const lEye = sceneRefs.current.alexGroup.getObjectByName('J_Adj_L_FaceEye');
         if (lEye) {
           if (!lEye.userData.restQuat) lEye.userData.restQuat = lEye.quaternion.clone();
-          lEye.quaternion.copy(lEye.userData.restQuat as THREE.Quaternion).multiply(qEye);
+          lEye.quaternion.copy(qEye).multiply(lEye.userData.restQuat as THREE.Quaternion);
         }
         const rEye = sceneRefs.current.alexGroup.getObjectByName('J_Adj_R_FaceEye');
         if (rEye) {
           if (!rEye.userData.restQuat) rEye.userData.restQuat = rEye.quaternion.clone();
-          rEye.quaternion.copy(rEye.userData.restQuat as THREE.Quaternion).multiply(qEye);
+          rEye.quaternion.copy(qEye).multiply(rEye.userData.restQuat as THREE.Quaternion);
         }
       }
 

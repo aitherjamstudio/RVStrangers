@@ -28,6 +28,12 @@ interface SeatAvatar {
   root: THREE.Group;
   mixer: THREE.AnimationMixer;
   faceMeshes: THREE.Mesh[];
+  headBone: THREE.Object3D | null;
+  neckBone: THREE.Object3D | null;
+  lEyeBone: THREE.Object3D | null;
+  rEyeBone: THREE.Object3D | null;
+  lEyeRest: THREE.Quaternion | null;
+  rEyeRest: THREE.Quaternion | null;
   targetFace: LiveFaceState | null;
   smoothFace: LiveFaceState;
   lipSampler?: AudioLipSyncSampler;
@@ -173,8 +179,9 @@ export const LiveStrangerRoom: React.FC<LiveStrangerRoomProps> = ({ roomId, onEx
     let povPitch = -0.04;
     camera.rotation.set(povPitch, povYaw, 0, 'YXZ');
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    const isCompact = width < 768;
+    const renderer = new THREE.WebGLRenderer({ antialias: !isCompact, powerPreference: 'default' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, isCompact ? 1.25 : 1.5));
     renderer.setSize(width, height);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -201,10 +208,10 @@ export const LiveStrangerRoom: React.FC<LiveStrangerRoomProps> = ({ roomId, onEx
     if (pipCanvasRef.current) {
       pipRenderer = new THREE.WebGLRenderer({
         canvas: pipCanvasRef.current,
-        antialias: true,
+        antialias: false,
         powerPreference: 'low-power',
       });
-      pipRenderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      pipRenderer.setPixelRatio(1);
       pipRenderer.setSize(112, 132, false);
       pipRenderer.outputColorSpace = THREE.SRGBColorSpace;
     }
@@ -221,6 +228,9 @@ export const LiveStrangerRoom: React.FC<LiveStrangerRoomProps> = ({ roomId, onEx
     const myId = myIdRef.current;
     const myDress = readSavedCharacterDress();
     const myName = user?.name || 'You';
+
+    const tmpEuler = new THREE.Euler(0, 0, 0, 'YXZ');
+    const tmpQuat = new THREE.Quaternion();
 
     const applyAvatarFrame = (av: SeatAvatar, dt: number) => {
       av.mixer.update(dt);
@@ -287,34 +297,28 @@ export const LiveStrangerRoom: React.FC<LiveStrangerRoomProps> = ({ roomId, onEx
 
       if (liveFace) {
         const s = av.smoothFace;
-        const headBone = av.root.getObjectByName('J_Bip_C_Head');
-        if (headBone) {
-          headBone.quaternion.multiply(
-            new THREE.Quaternion().setFromEuler(new THREE.Euler(s.pitch * 0.7, s.yaw * 0.7, s.roll * 0.7, 'YXZ'))
-          );
+        if (av.headBone) {
+          tmpEuler.set(s.pitch * 0.7, s.yaw * 0.7, s.roll * 0.7, 'YXZ');
+          av.headBone.quaternion.multiply(tmpQuat.setFromEuler(tmpEuler));
         }
-        const neckBone = av.root.getObjectByName('J_Bip_C_Neck');
-        if (neckBone) {
-          neckBone.quaternion.multiply(
-            new THREE.Quaternion().setFromEuler(new THREE.Euler(s.pitch * 0.3, s.yaw * 0.3, s.roll * 0.3, 'YXZ'))
-          );
+        if (av.neckBone) {
+          tmpEuler.set(s.pitch * 0.3, s.yaw * 0.3, s.roll * 0.3, 'YXZ');
+          av.neckBone.quaternion.multiply(tmpQuat.setFromEuler(tmpEuler));
         }
-        const qEye = new THREE.Quaternion().setFromEuler(new THREE.Euler(s.eyePitch, s.eyeYaw, 0, 'YXZ'));
-        const lEye = av.root.getObjectByName('J_Adj_L_FaceEye');
-        if (lEye) {
-          if (!lEye.userData.restQuat) lEye.userData.restQuat = lEye.quaternion.clone();
-          lEye.quaternion.copy(lEye.userData.restQuat as THREE.Quaternion).multiply(qEye);
+        // Pre-multiply in head frame (eye bones have ±21° rest Y rotation) and clamp tightly so iris never clips
+        const ePitch = Math.max(-0.09, Math.min(0.09, s.eyePitch));
+        const eYaw = Math.max(-0.12, Math.min(0.12, s.eyeYaw));
+        tmpEuler.set(ePitch, eYaw, 0, 'YXZ');
+        tmpQuat.setFromEuler(tmpEuler);
+        if (av.lEyeBone && av.lEyeRest) {
+          av.lEyeBone.quaternion.copy(tmpQuat).multiply(av.lEyeRest);
         }
-        const rEye = av.root.getObjectByName('J_Adj_R_FaceEye');
-        if (rEye) {
-          if (!rEye.userData.restQuat) rEye.userData.restQuat = rEye.quaternion.clone();
-          rEye.quaternion.copy(rEye.userData.restQuat as THREE.Quaternion).multiply(qEye);
+        if (av.rEyeBone && av.rEyeRest) {
+          av.rEyeBone.quaternion.copy(tmpQuat).multiply(av.rEyeRest);
         }
       } else {
-        const lEye = av.root.getObjectByName('J_Adj_L_FaceEye');
-        if (lEye && lEye.userData.restQuat) lEye.quaternion.copy(lEye.userData.restQuat as THREE.Quaternion);
-        const rEye = av.root.getObjectByName('J_Adj_R_FaceEye');
-        if (rEye && rEye.userData.restQuat) rEye.quaternion.copy(rEye.userData.restQuat as THREE.Quaternion);
+        if (av.lEyeBone && av.lEyeRest) av.lEyeBone.quaternion.copy(av.lEyeRest);
+        if (av.rEyeBone && av.rEyeRest) av.rEyeBone.quaternion.copy(av.rEyeRest);
       }
     };
 
@@ -373,9 +377,13 @@ export const LiveStrangerRoom: React.FC<LiveStrangerRoomProps> = ({ roomId, onEx
         action.setLoop(THREE.LoopRepeat, Infinity).play();
         mixer.update(0);
 
+        const headBone = root.getObjectByName('J_Bip_C_Head') || null;
+        const neckBone = root.getObjectByName('J_Bip_C_Neck') || null;
+        const lEyeBone = root.getObjectByName('J_Adj_L_FaceEye') || null;
+        const rEyeBone = root.getObjectByName('J_Adj_R_FaceEye') || null;
+
         if (isSelf) {
           root.updateMatrixWorld(true);
-          const headBone = root.getObjectByName('J_Bip_C_Head');
           if (headBone) {
             const hw = new THREE.Vector3();
             headBone.getWorldPosition(hw);
@@ -390,6 +398,12 @@ export const LiveStrangerRoom: React.FC<LiveStrangerRoomProps> = ({ roomId, onEx
           root,
           mixer,
           faceMeshes,
+          headBone,
+          neckBone,
+          lEyeBone,
+          rEyeBone,
+          lEyeRest: lEyeBone ? lEyeBone.quaternion.clone() : null,
+          rEyeRest: rEyeBone ? rEyeBone.quaternion.clone() : null,
           targetFace: null,
           smoothFace: {
             pitch: 0,
@@ -462,6 +476,13 @@ export const LiveStrangerRoom: React.FC<LiveStrangerRoomProps> = ({ roomId, onEx
       audioCtxRef.current = new AudioCtx();
       audioCtxRef.current.resume().catch(() => {});
     }
+    const resumeAudioCtx = () => {
+      if (audioCtxRef.current?.state === 'suspended') {
+        audioCtxRef.current.resume().catch(() => {});
+      }
+    };
+    window.addEventListener('pointerdown', resumeAudioCtx, { passive: true });
+    window.addEventListener('keydown', resumeAudioCtx, { passive: true });
 
     const rtc = new LiveRoomRTC(
       roomId,
@@ -473,9 +494,12 @@ export const LiveStrangerRoom: React.FC<LiveStrangerRoomProps> = ({ roomId, onEx
         bottomColor: myDress.bottomColor,
       },
       {
+        onLocalStream: (localStream) => {
+          selfLipRef.current?.dispose();
+          selfLipRef.current = createAudioLipSync(localStream, audioCtxRef.current || undefined);
+        },
         onStatus: (s) => {
           setRtcStatus(s);
-          // Attach self mic stream to PiP lip-sync once connected
           const localStream = rtcRef.current?.getLocalStream();
           if (localStream && !selfLipRef.current) {
             selfLipRef.current = createAudioLipSync(localStream, audioCtxRef.current || undefined);
@@ -529,26 +553,28 @@ export const LiveStrangerRoom: React.FC<LiveStrangerRoomProps> = ({ roomId, onEx
     rtcRef.current = rtc;
     rtc.connect();
 
-    // Drag to look around in either mode
-    let dragging = false;
+    // Drag to look around in either mode (pointerId-safe + unified clamp bounds)
+    let activePointerId: number | null = null;
     let prev = { x: 0, y: 0 };
     const onDown = (e: PointerEvent) => {
-      dragging = true;
+      if (activePointerId !== null) return;
+      activePointerId = e.pointerId;
       prev = { x: e.clientX, y: e.clientY };
     };
     const onMove = (e: PointerEvent) => {
-      if (!dragging) return;
-      dragYaw = Math.max(-0.95, Math.min(0.95, dragYaw - (e.clientX - prev.x) * 0.004));
-      dragPitch = Math.max(-0.45, Math.min(0.35, dragPitch - (e.clientY - prev.y) * 0.004));
+      if (activePointerId !== e.pointerId) return;
+      dragYaw = Math.max(-1.25, Math.min(1.25, dragYaw - (e.clientX - prev.x) * 0.0045));
+      dragPitch = Math.max(-0.55, Math.min(0.45, dragPitch - (e.clientY - prev.y) * 0.0045));
       prev = { x: e.clientX, y: e.clientY };
     };
-    const onUp = () => {
-      dragging = false;
+    const onUp = (e: PointerEvent) => {
+      if (activePointerId === e.pointerId) activePointerId = null;
     };
     const dom = renderer.domElement;
     dom.addEventListener('pointerdown', onDown);
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
 
     const onResize = () => {
       const w = container.clientWidth || window.innerWidth;
@@ -560,11 +586,17 @@ export const LiveStrangerRoom: React.FC<LiveStrangerRoomProps> = ({ roomId, onEx
     window.addEventListener('resize', onResize);
 
     const clock = new THREE.Clock();
+    const minFrameMs = isCompact ? 28 : 16; // ~35fps cap on mobile to prevent thermal throttling
+    let lastRenderMs = 0;
+    let frameCount = 0;
     let raf = 0;
     const animate = () => {
       if (disposed) return;
       raf = requestAnimationFrame(animate);
-      const dt = Math.min(clock.getDelta(), 0.05);
+      const now = performance.now();
+      if (now - lastRenderMs < minFrameMs) return;
+      lastRenderMs = now;
+      const dt = Math.min(clock.getDelta(), 0.06);
 
       // Look around via bottom-right LOOK joystick (or drag on screen) in both Live and Control modes
       const look = lookInputRef.current;
@@ -581,7 +613,8 @@ export const LiveStrangerRoom: React.FC<LiveStrangerRoomProps> = ({ roomId, onEx
       avatars.forEach((av) => applyAvatarFrame(av, dt));
 
       renderer.render(scene, camera);
-      if (pipRenderer && roomModeRef.current === 'live') {
+      frameCount++;
+      if (pipRenderer && roomModeRef.current === 'live' && frameCount % 2 === 0) {
         pipRenderer.render(pipScene, pipCam);
       }
     };
@@ -603,9 +636,12 @@ export const LiveStrangerRoom: React.FC<LiveStrangerRoomProps> = ({ roomId, onEx
       if (audioCtxRef.current && audioCtxRef.current.state !== 'closed') {
         audioCtxRef.current.close().catch(() => {});
       }
+      window.removeEventListener('pointerdown', resumeAudioCtx);
+      window.removeEventListener('keydown', resumeAudioCtx);
       dom.removeEventListener('pointerdown', onDown);
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
       window.removeEventListener('resize', onResize);
       if (dom.parentNode === container) container.removeChild(dom);
       pipRenderer?.dispose();

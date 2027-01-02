@@ -57,7 +57,12 @@ export async function startLiveFaceTracker(
     }
 
     stream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: 'user', width: { ideal: 320 }, height: { ideal: 240 } },
+      video: {
+        facingMode: 'user',
+        width: { ideal: 320 },
+        height: { ideal: 240 },
+        frameRate: { ideal: 15, max: 20 },
+      },
       audio: false,
     });
     if (stopped) {
@@ -139,7 +144,7 @@ export async function startLiveFaceTracker(
       rafId = requestAnimationFrame(tick);
 
       const now = performance.now();
-      if (now - lastDetectMs < 48 || videoEl.readyState < 2) return;
+      if (now - lastDetectMs < 66 || videoEl.readyState < 2) return;
       lastDetectMs = now;
 
       try {
@@ -189,8 +194,8 @@ export async function startLiveFaceTracker(
           const lookDown = ((bs.eyeLookDownLeft || 0) + (bs.eyeLookDownRight || 0)) * 0.5;
           const lookRight = ((bs.eyeLookOutLeft || 0) + (bs.eyeLookInRight || 0)) * 0.5;
           const lookLeft = ((bs.eyeLookInLeft || 0) + (bs.eyeLookOutRight || 0)) * 0.5;
-          smooth.eyePitch = lerp(smooth.eyePitch, clamp((lookDown - lookUp) * 0.24, -0.18, 0.18), 0.48);
-          smooth.eyeYaw = lerp(smooth.eyeYaw, clamp((lookLeft - lookRight) * 0.28, -0.22, 0.22), 0.48);
+          smooth.eyePitch = lerp(smooth.eyePitch, clamp((lookDown - lookUp) * 0.16, -0.09, 0.09), 0.38);
+          smooth.eyeYaw = lerp(smooth.eyeYaw, clamp((lookLeft - lookRight) * 0.18, -0.12, 0.12), 0.38);
 
           // Auto-calibrate resting eye/brow/jaw baselines (use low-percentile tracking so blinks don't pollute baseline)
           if (calibFrames < 12) {
