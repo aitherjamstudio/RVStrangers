@@ -454,7 +454,7 @@ export const LiveStrangerRoom: React.FC<LiveStrangerRoomProps> = ({ roomId, onEx
   const stranger = peers[0];
 
   return (
-    <div className="fixed inset-0 z-40 bg-[#130824] overflow-hidden select-none">
+    <div className="fixed inset-0 z-[60] bg-[#130824] overflow-hidden select-none">
       <div ref={mountRef} className="w-full h-full touch-none" />
 
       {/* Top Bar */}
