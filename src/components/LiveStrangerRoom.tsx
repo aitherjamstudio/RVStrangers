@@ -40,6 +40,8 @@ interface SeatAvatar {
   audioEl?: HTMLAudioElement;
   emoteKey?: string | null;
   emoteUntil?: number;
+  nextBlinkAt: number;
+  blinkUntil: number;
 }
 
 const SEAT_TRANSFORMS: Record<number, { x: number; z: number; rotY: number }> = {
@@ -261,7 +263,20 @@ export const LiveStrangerRoom: React.FC<LiveStrangerRoomProps> = ({ roomId, onEx
           ? av.lipSampler.sample()
           : null;
 
-      const emoteActive = av.emoteKey && av.emoteUntil && performance.now() < av.emoteUntil;
+      const now = performance.now();
+      const emoteActive = av.emoteKey && av.emoteUntil && now < av.emoteUntil;
+
+      // Automatic natural blink per character at randomized intervals (never driven by webcam/multiplayer)
+      if (now >= av.nextBlinkAt) {
+        av.blinkUntil = now + 150;
+        const isDoubleBlink = Math.random() < 0.18;
+        av.nextBlinkAt = now + (isDoubleBlink ? 240 : 2200 + Math.random() * 3800);
+      }
+      let blinkVal = 0;
+      if (now < av.blinkUntil) {
+        const t = 1 - (av.blinkUntil - now) / 150; // 0 -> 1
+        blinkVal = Math.sin(t * Math.PI);
+      }
 
       av.faceMeshes.forEach((mesh) => {
         const dict = mesh.morphTargetDictionary;
@@ -280,11 +295,19 @@ export const LiveStrangerRoom: React.FC<LiveStrangerRoomProps> = ({ roomId, onEx
 
         if (liveFace) {
           Object.keys(dict).forEach((k) => {
-            if (!k.startsWith('Fcl_MTH_') || k === 'Fcl_MTH_Fun' || k === 'Fcl_MTH_Sorrow') {
+            if (
+              !k.startsWith('Fcl_EYE_') &&
+              (!k.startsWith('Fcl_MTH_') || k === 'Fcl_MTH_Fun' || k === 'Fcl_MTH_Sorrow')
+            ) {
               inf[dict[k]] = av.smoothFace.morphs[k] ?? 0;
             }
           });
         }
+
+        // Apply automatic eye blink
+        if (dict.Fcl_EYE_Close_L !== undefined) inf[dict.Fcl_EYE_Close_L] = blinkVal;
+        if (dict.Fcl_EYE_Close_R !== undefined) inf[dict.Fcl_EYE_Close_R] = blinkVal;
+        if (dict.Fcl_EYE_Close !== undefined) inf[dict.Fcl_EYE_Close] = blinkVal;
 
         if (lip) {
           if (dict.Fcl_MTH_A !== undefined) inf[dict.Fcl_MTH_A] = lip.a;
@@ -305,21 +328,10 @@ export const LiveStrangerRoom: React.FC<LiveStrangerRoomProps> = ({ roomId, onEx
           tmpEuler.set(s.pitch * 0.3, s.yaw * 0.3, s.roll * 0.3, 'YXZ');
           av.neckBone.quaternion.multiply(tmpQuat.setFromEuler(tmpEuler));
         }
-        // Pre-multiply in head frame (eye bones have ±21° rest Y rotation) and clamp tightly so iris never clips
-        const ePitch = Math.max(-0.09, Math.min(0.09, s.eyePitch));
-        const eYaw = Math.max(-0.12, Math.min(0.12, s.eyeYaw));
-        tmpEuler.set(ePitch, eYaw, 0, 'YXZ');
-        tmpQuat.setFromEuler(tmpEuler);
-        if (av.lEyeBone && av.lEyeRest) {
-          av.lEyeBone.quaternion.copy(tmpQuat).multiply(av.lEyeRest);
-        }
-        if (av.rEyeBone && av.rEyeRest) {
-          av.rEyeBone.quaternion.copy(tmpQuat).multiply(av.rEyeRest);
-        }
-      } else {
-        if (av.lEyeBone && av.lEyeRest) av.lEyeBone.quaternion.copy(av.lEyeRest);
-        if (av.rEyeBone && av.rEyeRest) av.rEyeBone.quaternion.copy(av.rEyeRest);
       }
+      // Keep eyes fixed at natural rest pose so irises never break/clip
+      if (av.lEyeBone && av.lEyeRest) av.lEyeBone.quaternion.copy(av.lEyeRest);
+      if (av.rEyeBone && av.rEyeRest) av.rEyeBone.quaternion.copy(av.rEyeRest);
     };
 
     const spawnSeatAvatar = (peer: LiveRoomPeer, isSelf: boolean) => {
@@ -404,6 +416,8 @@ export const LiveStrangerRoom: React.FC<LiveStrangerRoomProps> = ({ roomId, onEx
           rEyeBone,
           lEyeRest: lEyeBone ? lEyeBone.quaternion.clone() : null,
           rEyeRest: rEyeBone ? rEyeBone.quaternion.clone() : null,
+          nextBlinkAt: performance.now() + 1200 + Math.random() * 3200,
+          blinkUntil: 0,
           targetFace: null,
           smoothFace: {
             pitch: 0,
@@ -563,8 +577,8 @@ export const LiveStrangerRoom: React.FC<LiveStrangerRoomProps> = ({ roomId, onEx
     };
     const onMove = (e: PointerEvent) => {
       if (activePointerId !== e.pointerId) return;
-      dragYaw = Math.max(-1.25, Math.min(1.25, dragYaw - (e.clientX - prev.x) * 0.0045));
-      dragPitch = Math.max(-0.55, Math.min(0.45, dragPitch - (e.clientY - prev.y) * 0.0045));
+      dragYaw = Math.max(-1.25, Math.min(1.25, dragYaw - (e.clientX - prev.x) * 0.0024));
+      dragPitch = Math.max(-0.55, Math.min(0.45, dragPitch - (e.clientY - prev.y) * 0.0024));
       prev = { x: e.clientX, y: e.clientY };
     };
     const onUp = (e: PointerEvent) => {
@@ -598,16 +612,18 @@ export const LiveStrangerRoom: React.FC<LiveStrangerRoomProps> = ({ roomId, onEx
       lastRenderMs = now;
       const dt = Math.min(clock.getDelta(), 0.06);
 
-      // Look around via bottom-right LOOK joystick (or drag on screen) in both Live and Control modes
+      // Look around via bottom-right LOOK joystick (slow, low-sensitivity curve) or screen drag
       const look = lookInputRef.current;
       if (look.yaw !== 0) {
-        dragYaw = Math.max(-1.25, Math.min(1.25, dragYaw + look.yaw * 1.65 * dt));
+        const sy = Math.sign(look.yaw) * Math.pow(Math.abs(look.yaw), 1.35);
+        dragYaw = Math.max(-1.25, Math.min(1.25, dragYaw + sy * 0.72 * dt));
       }
       if (look.pitch !== 0) {
-        dragPitch = Math.max(-0.55, Math.min(0.45, dragPitch + look.pitch * 1.25 * dt));
+        const sp = Math.sign(look.pitch) * Math.pow(Math.abs(look.pitch), 1.35);
+        dragPitch = Math.max(-0.55, Math.min(0.45, dragPitch + sp * 0.52 * dt));
       }
-      povYaw = lerp(povYaw, dragYaw, 0.28);
-      povPitch = lerp(povPitch, dragPitch, 0.28);
+      povYaw = lerp(povYaw, dragYaw, 0.2);
+      povPitch = lerp(povPitch, dragPitch, 0.2);
       camera.rotation.set(povPitch, povYaw, 0, 'YXZ');
 
       avatars.forEach((av) => applyAvatarFrame(av, dt));

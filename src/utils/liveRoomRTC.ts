@@ -21,9 +21,6 @@ export interface LiveRoomRTCCallbacks {
 }
 
 const FACE_KEYS = [
-  'Fcl_EYE_Close_L',
-  'Fcl_EYE_Close_R',
-  'Fcl_EYE_Surprised',
   'Fcl_BRW_Surprised',
   'Fcl_BRW_Angry',
   'Fcl_BRW_Sorrow',
@@ -32,12 +29,13 @@ const FACE_KEYS = [
 ] as const;
 
 function packFaceState(s: LiveFaceState): ArrayBuffer {
-  const buf = new Int16Array(13);
+  const buf = new Int16Array(5 + FACE_KEYS.length);
   buf[0] = Math.round(s.pitch * 1000);
   buf[1] = Math.round(s.yaw * 1000);
   buf[2] = Math.round(s.roll * 1000);
-  buf[3] = Math.round(s.eyePitch * 1000);
-  buf[4] = Math.round(s.eyeYaw * 1000);
+  // Eye blink/gaze is not transferred over multiplayer (characters auto-blink locally)
+  buf[3] = 0;
+  buf[4] = 0;
   for (let i = 0; i < FACE_KEYS.length; i++) {
     buf[5 + i] = Math.round((s.morphs[FACE_KEYS[i]] ?? 0) * 1000);
   }
