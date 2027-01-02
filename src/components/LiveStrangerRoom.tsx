@@ -299,9 +299,20 @@ export const LiveStrangerRoom: React.FC<LiveStrangerRoomProps> = ({ roomId, onEx
         }
         const qEye = new THREE.Quaternion().setFromEuler(new THREE.Euler(s.eyePitch, s.eyeYaw, 0, 'YXZ'));
         const lEye = av.root.getObjectByName('J_Adj_L_FaceEye');
-        if (lEye) lEye.quaternion.copy(qEye);
+        if (lEye) {
+          if (!lEye.userData.restQuat) lEye.userData.restQuat = lEye.quaternion.clone();
+          lEye.quaternion.copy(lEye.userData.restQuat as THREE.Quaternion).multiply(qEye);
+        }
         const rEye = av.root.getObjectByName('J_Adj_R_FaceEye');
-        if (rEye) rEye.quaternion.copy(qEye);
+        if (rEye) {
+          if (!rEye.userData.restQuat) rEye.userData.restQuat = rEye.quaternion.clone();
+          rEye.quaternion.copy(rEye.userData.restQuat as THREE.Quaternion).multiply(qEye);
+        }
+      } else {
+        const lEye = av.root.getObjectByName('J_Adj_L_FaceEye');
+        if (lEye && lEye.userData.restQuat) lEye.quaternion.copy(lEye.userData.restQuat as THREE.Quaternion);
+        const rEye = av.root.getObjectByName('J_Adj_R_FaceEye');
+        if (rEye && rEye.userData.restQuat) rEye.quaternion.copy(rEye.userData.restQuat as THREE.Quaternion);
       }
     };
 
@@ -546,6 +557,14 @@ export const LiveStrangerRoom: React.FC<LiveStrangerRoomProps> = ({ roomId, onEx
     };
     window.addEventListener('resize', onResize);
 
+    const shapeHeadLook = (val: number, dead: number, gain: number, boost: number, maxOut: number) => {
+      const abs = Math.abs(val);
+      if (abs <= dead) return 0;
+      const d = abs - dead;
+      const mag = Math.min(maxOut, d * gain + d * d * boost);
+      return val < 0 ? -mag : mag;
+    };
+
     const clock = new THREE.Clock();
     let raf = 0;
     const animate = () => {
@@ -553,13 +572,15 @@ export const LiveStrangerRoom: React.FC<LiveStrangerRoomProps> = ({ roomId, onEx
       raf = requestAnimationFrame(animate);
       const dt = Math.min(clock.getDelta(), 0.05);
 
-      // In Live Mode, head rotation moves your first-person POV camera like real eyes looking around
-      const targetYaw =
-        roomModeRef.current === 'live' ? dragYaw + selfFaceRef.current.yaw * 0.9 : dragYaw;
-      const targetPitch =
-        roomModeRef.current === 'live' ? dragPitch - selfFaceRef.current.pitch * 0.65 : dragPitch;
-      povYaw = lerp(povYaw, Math.max(-1.2, Math.min(1.2, targetYaw)), 0.22);
-      povPitch = lerp(povPitch, Math.max(-0.55, Math.min(0.45, targetPitch)), 0.22);
+      // In Live Mode, head rotation moves your first-person POV camera (inverted from mirror yaw; medium head tilt = full look)
+      const headYaw =
+        roomModeRef.current === 'live' ? -shapeHeadLook(selfFaceRef.current.yaw, 0.025, 2.4, 2.0, 1.2) : 0;
+      const headPitch =
+        roomModeRef.current === 'live' ? -shapeHeadLook(selfFaceRef.current.pitch, 0.02, 2.1, 1.4, 0.5) : 0;
+      const targetYaw = dragYaw + headYaw;
+      const targetPitch = dragPitch + headPitch;
+      povYaw = lerp(povYaw, Math.max(-1.25, Math.min(1.25, targetYaw)), 0.3);
+      povPitch = lerp(povPitch, Math.max(-0.55, Math.min(0.45, targetPitch)), 0.3);
       camera.rotation.set(povPitch, povYaw, 0, 'YXZ');
 
       avatars.forEach((av) => applyAvatarFrame(av, dt));

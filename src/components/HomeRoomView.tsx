@@ -1396,9 +1396,15 @@ export const HomeRoomView: React.FC = () => {
           new THREE.Euler(lf.eyePitch, lf.eyeYaw, 0, 'YXZ')
         );
         const lEye = sceneRefs.current.alexGroup.getObjectByName('J_Adj_L_FaceEye');
-        if (lEye) lEye.quaternion.copy(qEye);
+        if (lEye) {
+          if (!lEye.userData.restQuat) lEye.userData.restQuat = lEye.quaternion.clone();
+          lEye.quaternion.copy(lEye.userData.restQuat as THREE.Quaternion).multiply(qEye);
+        }
         const rEye = sceneRefs.current.alexGroup.getObjectByName('J_Adj_R_FaceEye');
-        if (rEye) rEye.quaternion.copy(qEye);
+        if (rEye) {
+          if (!rEye.userData.restQuat) rEye.userData.restQuat = rEye.quaternion.clone();
+          rEye.quaternion.copy(rEye.userData.restQuat as THREE.Quaternion).multiply(qEye);
+        }
       }
 
       renderer.render(scene, camera);
