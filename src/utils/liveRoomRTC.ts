@@ -14,6 +14,8 @@ export interface LiveRoomRTCCallbacks {
   onPeersChanged: (self: LiveRoomPeer | null, peers: LiveRoomPeer[]) => void;
   onPeerStream: (userId: string, stream: MediaStream) => void;
   onPeerFace: (userId: string, state: LiveFaceState) => void;
+  onChatMessage?: (fromUserId: string, name: string, text: string) => void;
+  onEmote?: (fromUserId: string, emoteId: string) => void;
   onStatus?: (status: string) => void;
 }
 
@@ -179,6 +181,10 @@ export class LiveRoomRTC {
           if (pc) {
             await pc.addIceCandidate(new RTCIceCandidate(msg.candidate)).catch(() => {});
           }
+        } else if (msg.type === 'chat_message' && msg.fromUserId && typeof msg.text === 'string') {
+          this.callbacks.onChatMessage?.(msg.fromUserId, msg.name || 'Stranger', msg.text);
+        } else if (msg.type === 'emote' && msg.fromUserId && typeof msg.emoteId === 'string') {
+          this.callbacks.onEmote?.(msg.fromUserId, msg.emoteId);
         }
       } catch {}
     };
@@ -264,11 +270,25 @@ export class LiveRoomRTC {
     this.pcs.delete(peerId);
   }
 
+  getLocalStream(): MediaStream | null {
+    return this.localStream;
+  }
+
   setMicMuted(muted: boolean) {
     if (!this.localStream) return;
     this.localStream.getAudioTracks().forEach((t) => {
       t.enabled = !muted;
     });
+  }
+
+  sendChatMessage(text: string) {
+    const clean = text.trim().slice(0, 300);
+    if (!clean) return;
+    this.sendSignal({ type: 'chat_message', text: clean });
+  }
+
+  sendEmote(emoteId: string) {
+    this.sendSignal({ type: 'emote', emoteId });
   }
 
   sendFaceState(state: LiveFaceState) {

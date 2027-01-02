@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { Mic, MicOff, Video, VideoOff, LogOut, Loader2, Radio } from 'lucide-react';
+import { Mic, MicOff, Video, Gamepad2, LogOut, Loader2, Radio, Send } from 'lucide-react';
 import { useGameStore } from '../store/useGameStore';
 import { LiveRoomRTC, LiveRoomPeer } from '../utils/liveRoomRTC';
 import { createAudioLipSync, AudioLipSyncSampler } from '../utils/audioLipSync';
@@ -12,8 +12,18 @@ interface LiveStrangerRoomProps {
   onExit: () => void;
 }
 
+type RoomMode = 'live' | 'control';
+
+interface ChatBubble {
+  id: string;
+  senderName: string;
+  isSelf: boolean;
+  text: string;
+}
+
 interface SeatAvatar {
   peer: LiveRoomPeer;
+  isSelf: boolean;
   root: THREE.Group;
   mixer: THREE.AnimationMixer;
   faceMeshes: THREE.Mesh[];
@@ -21,6 +31,8 @@ interface SeatAvatar {
   smoothFace: LiveFaceState;
   lipSampler?: AudioLipSyncSampler;
   audioEl?: HTMLAudioElement;
+  emoteKey?: string | null;
+  emoteUntil?: number;
 }
 
 const SEAT_TRANSFORMS: Record<number, { x: number; z: number; rotY: number }> = {
@@ -29,6 +41,13 @@ const SEAT_TRANSFORMS: Record<number, { x: number; z: number; rotY: number }> = 
   1: { x: 1.24, z: 0, rotY: -Math.PI / 2 }, // Right seat
   3: { x: -1.24, z: 0, rotY: Math.PI / 2 }, // Left seat
 };
+
+const CONTROL_EMOTES = [
+  { id: 'Fcl_ALL_Joy', emoji: '😂', label: 'Laugh' },
+  { id: 'Fcl_ALL_Surprised', emoji: '😮', label: 'Shock' },
+  { id: 'Fcl_ALL_Fun', emoji: '😊', label: 'Happy' },
+  { id: 'Fcl_ALL_Angry', emoji: '😡', label: 'Angry' },
+];
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
@@ -50,17 +69,84 @@ function readSavedCharacterDress() {
 export const LiveStrangerRoom: React.FC<LiveStrangerRoomProps> = ({ roomId, onExit }) => {
   const { currentUser: user, showToast } = useGameStore();
   const mountRef = useRef<HTMLDivElement>(null);
+  const pipCanvasRef = useRef<HTMLCanvasElement>(null);
   const liveVideoRef = useRef<HTMLVideoElement | null>(null);
   const rtcRef = useRef<LiveRoomRTC | null>(null);
   const liveStopRef = useRef<(() => void) | null>(null);
   const audioCtxRef = useRef<AudioContext | null>(null);
+  const selfLipRef = useRef<AudioLipSyncSampler | null>(null);
+  const selfFaceRef = useRef<LiveFaceState>({
+    pitch: 0,
+    yaw: 0,
+    roll: 0,
+    eyePitch: 0,
+    eyeYaw: 0,
+    morphs: {},
+  });
+  const roomModeRef = useRef<RoomMode>('live');
+  const avatarsRef = useRef<Map<string, SeatAvatar>>(new Map());
+  const myIdRef = useRef<string>(user?.id || `guest_${Math.random().toString(36).slice(2, 9)}`);
 
   const [isLoading, setIsLoading] = useState(true);
+  const [roomMode, setRoomMode] = useState<RoomMode>('live');
   const [micMuted, setMicMuted] = useState(false);
-  const [camOn, setCamOn] = useState(false);
-  const [camLoading, setCamLoading] = useState(false);
+  const [camActive, setCamActive] = useState(false);
   const [rtcStatus, setRtcStatus] = useState('Connecting...');
   const [peers, setPeers] = useState<LiveRoomPeer[]>([]);
+  const [chatText, setChatText] = useState('');
+  const [chatBubbles, setChatBubbles] = useState<ChatBubble[]>([]);
+
+  roomModeRef.current = roomMode;
+
+  const pushChatBubble = (senderName: string, isSelf: boolean, text: string) => {
+    const id = `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    setChatBubbles((prev) => [...prev.slice(-3), { id, senderName, isSelf, text }]);
+    window.setTimeout(() => {
+      setChatBubbles((prev) => prev.filter((b) => b.id !== id));
+    }, 5500);
+  };
+
+  // Start or stop FaceLandmarker when roomMode changes
+  useEffect(() => {
+    if (roomMode === 'control') {
+      liveStopRef.current?.();
+      liveStopRef.current = null;
+      setCamActive(false);
+      rtcRef.current?.setMicMuted(true);
+      selfFaceRef.current = { pitch: 0, yaw: 0, roll: 0, eyePitch: 0, eyeYaw: 0, morphs: {} };
+      return;
+    }
+
+    // Live Mode: unmute mic (unless user muted) and start face tracking
+    rtcRef.current?.setMicMuted(micMuted);
+    let cancelled = false;
+    if (liveVideoRef.current && !liveStopRef.current) {
+      startLiveFaceTracker(
+        liveVideoRef.current,
+        (state) => {
+          if (cancelled) return;
+          selfFaceRef.current = state;
+          rtcRef.current?.sendFaceState(state);
+        },
+        (err) => {
+          if (!cancelled) {
+            setCamActive(false);
+            showToast(err);
+          }
+        }
+      ).then((stop) => {
+        if (cancelled) {
+          stop();
+        } else {
+          liveStopRef.current = stop;
+          setCamActive(true);
+        }
+      });
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [roomMode]);
 
   useEffect(() => {
     const container = mountRef.current;
@@ -74,14 +160,16 @@ export const LiveStrangerRoom: React.FC<LiveStrangerRoomProps> = ({ roomId, onEx
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x130824);
 
-    const camera = new THREE.PerspectiveCamera(width / height < 1 ? 62 : 52, width / height, 0.05, 80);
+    // First-person POV camera at your seated character's eye level
+    const camera = new THREE.PerspectiveCamera(width / height < 1 ? 64 : 54, width / height, 0.05, 80);
     camera.rotation.order = 'YXZ';
-    // Sit at front seat eye height looking across the table at the stranger
-    const baseCamPos = new THREE.Vector3(0, 1.18, 0.95);
+    const baseCamPos = new THREE.Vector3(0, 1.08, 1.05);
     camera.position.copy(baseCamPos);
-    let camYaw = 0;
-    let camPitch = -0.04;
-    camera.rotation.set(camPitch, camYaw, 0, 'YXZ');
+    let dragYaw = 0;
+    let dragPitch = -0.04;
+    let povYaw = 0;
+    let povPitch = -0.04;
+    camera.rotation.set(povPitch, povYaw, 0, 'YXZ');
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -97,17 +185,125 @@ export const LiveStrangerRoom: React.FC<LiveStrangerRoomProps> = ({ roomId, onEx
     dir.position.set(1.5, 3, 2);
     scene.add(dir);
 
+    // Dedicated small 3D PiP scene + renderer for Live Mode self-character preview
+    const pipScene = new THREE.Scene();
+    pipScene.background = new THREE.Color(0x1a0b2e);
+    pipScene.add(new THREE.AmbientLight(0xffffff, 1.1));
+    const pipDir = new THREE.DirectionalLight(0xfff1dc, 1.2);
+    pipDir.position.set(1, 2, 2);
+    pipScene.add(pipDir);
+    const pipCam = new THREE.PerspectiveCamera(32, 112 / 132, 0.05, 20);
+    pipCam.position.set(0, 1.08, 0.85);
+    pipCam.lookAt(0, 1.03, 0);
+    let pipRenderer: THREE.WebGLRenderer | null = null;
+    if (pipCanvasRef.current) {
+      pipRenderer = new THREE.WebGLRenderer({
+        canvas: pipCanvasRef.current,
+        antialias: true,
+        powerPreference: 'low-power',
+      });
+      pipRenderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      pipRenderer.setSize(112, 132, false);
+      pipRenderer.outputColorSpace = THREE.SRGBColorSpace;
+    }
+
     const loader = new GLTFLoader();
     let disposed = false;
     let matTopY = 0.024;
     let tableCenter = new THREE.Vector3(0, 0, -0.15);
     let sitClips: THREE.AnimationClip[] = [];
-    const avatars = new Map<string, SeatAvatar>();
+    const avatars = avatarsRef.current;
+    avatars.clear();
     const pendingPeers: LiveRoomPeer[] = [];
 
-    const myId = user?.id || `guest_${Math.random().toString(36).slice(2, 9)}`;
+    const myId = myIdRef.current;
     const myDress = readSavedCharacterDress();
     const myName = user?.name || 'You';
+
+    const applyAvatarFrame = (av: SeatAvatar, dt: number) => {
+      av.mixer.update(dt);
+
+      const liveFace = av.isSelf
+        ? roomModeRef.current === 'live'
+          ? selfFaceRef.current
+          : null
+        : av.targetFace;
+
+      if (liveFace) {
+        const s = av.smoothFace;
+        s.pitch = lerp(s.pitch, liveFace.pitch, 0.3);
+        s.yaw = lerp(s.yaw, liveFace.yaw, 0.3);
+        s.roll = lerp(s.roll, liveFace.roll, 0.3);
+        s.eyePitch = lerp(s.eyePitch, liveFace.eyePitch, 0.35);
+        s.eyeYaw = lerp(s.eyeYaw, liveFace.eyeYaw, 0.35);
+        for (const k of Object.keys(liveFace.morphs)) {
+          s.morphs[k] = lerp(s.morphs[k] ?? 0, liveFace.morphs[k], 0.35);
+        }
+      }
+
+      const lip = av.isSelf
+        ? roomModeRef.current === 'live' && selfLipRef.current
+          ? selfLipRef.current.sample()
+          : null
+        : av.lipSampler
+          ? av.lipSampler.sample()
+          : null;
+
+      const emoteActive = av.emoteKey && av.emoteUntil && performance.now() < av.emoteUntil;
+
+      av.faceMeshes.forEach((mesh) => {
+        const dict = mesh.morphTargetDictionary;
+        const inf = mesh.morphTargetInfluences;
+        if (!dict || !inf) return;
+
+        // Reset all first
+        Object.keys(dict).forEach((k) => {
+          inf[dict[k]] = 0;
+        });
+
+        if (emoteActive && av.emoteKey && dict[av.emoteKey] !== undefined) {
+          inf[dict[av.emoteKey]] = 1;
+          return;
+        }
+
+        if (liveFace) {
+          Object.keys(dict).forEach((k) => {
+            if (!k.startsWith('Fcl_MTH_') || k === 'Fcl_MTH_Fun' || k === 'Fcl_MTH_Sorrow') {
+              inf[dict[k]] = av.smoothFace.morphs[k] ?? 0;
+            }
+          });
+        }
+
+        if (lip) {
+          if (dict.Fcl_MTH_A !== undefined) inf[dict.Fcl_MTH_A] = lip.a;
+          if (dict.Fcl_MTH_I !== undefined) inf[dict.Fcl_MTH_I] = lip.i;
+          if (dict.Fcl_MTH_U !== undefined) inf[dict.Fcl_MTH_U] = lip.u;
+          if (dict.Fcl_MTH_E !== undefined) inf[dict.Fcl_MTH_E] = lip.e;
+          if (dict.Fcl_MTH_O !== undefined) inf[dict.Fcl_MTH_O] = lip.o;
+        }
+      });
+
+      if (liveFace) {
+        const s = av.smoothFace;
+        const headBone = av.root.getObjectByName('J_Bip_C_Head');
+        if (headBone) {
+          headBone.quaternion.multiply(
+            new THREE.Quaternion().setFromEuler(new THREE.Euler(s.pitch * 0.7, s.yaw * 0.7, s.roll * 0.7, 'YXZ'))
+          );
+        }
+        const neckBone = av.root.getObjectByName('J_Bip_C_Neck');
+        if (neckBone) {
+          neckBone.quaternion.multiply(
+            new THREE.Quaternion().setFromEuler(new THREE.Euler(s.pitch * 0.3, s.yaw * 0.3, s.roll * 0.3, 'YXZ'))
+          );
+        }
+        const qEye = new THREE.Quaternion().setFromEuler(new THREE.Euler(s.eyePitch, s.eyeYaw, 0, 'YXZ'));
+        const lEye = av.root.getObjectByName('J_Adj_L_FaceEye');
+        if (lEye) lEye.quaternion.copy(qEye);
+        const rEye = av.root.getObjectByName('J_Adj_R_FaceEye');
+        if (rEye) rEye.quaternion.copy(qEye);
+      }
+    };
 
     const spawnSeatAvatar = (peer: LiveRoomPeer, isSelf: boolean) => {
       if (disposed || avatars.has(peer.userId)) return;
@@ -115,11 +311,10 @@ export const LiveStrangerRoom: React.FC<LiveStrangerRoomProps> = ({ roomId, onEx
         pendingPeers.push(peer);
         return;
       }
-      // Always place self at seat 0 (near camera) and remote peer at seat 2 (opposite side)
       const seatIdx = isSelf ? 0 : peer.seatIndex === 0 ? 2 : peer.seatIndex;
       const tf = SEAT_TRANSFORMS[seatIdx] || SEAT_TRANSFORMS[2];
 
-      loader.load(`${baseUrl}3D/characters/${peer.characterId || 'alex'}.glb?v=10`, (gltf) => {
+      loader.load(`${baseUrl}3D/characters/${peer.characterId || 'alex'}.glb?v=12`, (gltf) => {
         if (disposed || avatars.has(peer.userId)) return;
         const root = gltf.scene;
         const faceMeshes: THREE.Mesh[] = [];
@@ -145,9 +340,16 @@ export const LiveStrangerRoom: React.FC<LiveStrangerRoomProps> = ({ roomId, onEx
           }
         });
 
-        root.position.set(tableCenter.x + tf.x, matTopY, tableCenter.z + tf.z);
-        root.rotation.y = tf.rotY;
-        scene.add(root);
+        if (isSelf) {
+          // Self avatar lives in the PiP preview scene so it never blocks first-person POV camera
+          root.position.set(0, 0, 0);
+          root.rotation.y = 0;
+          pipScene.add(root);
+        } else {
+          root.position.set(tableCenter.x + tf.x, matTopY, tableCenter.z + tf.z);
+          root.rotation.y = tf.rotY;
+          scene.add(root);
+        }
 
         const mixer = new THREE.AnimationMixer(root);
         const rawClip = sitClips[0].clone();
@@ -158,8 +360,20 @@ export const LiveStrangerRoom: React.FC<LiveStrangerRoomProps> = ({ roomId, onEx
         action.setLoop(THREE.LoopRepeat, Infinity).play();
         mixer.update(0);
 
+        if (isSelf) {
+          root.updateMatrixWorld(true);
+          const headBone = root.getObjectByName('J_Bip_C_Head');
+          if (headBone) {
+            const hw = new THREE.Vector3();
+            headBone.getWorldPosition(hw);
+            pipCam.position.set(hw.x, hw.y + 0.05, hw.z + 0.72);
+            pipCam.lookAt(hw.x, hw.y + 0.03, hw.z);
+          }
+        }
+
         avatars.set(peer.userId, {
           peer,
+          isSelf,
           root,
           mixer,
           faceMeshes,
@@ -176,7 +390,6 @@ export const LiveStrangerRoom: React.FC<LiveStrangerRoomProps> = ({ roomId, onEx
       });
     };
 
-    // Load room, chairs, and sitting animation
     Promise.all([
       new Promise<any>((res, rej) => loader.load(`${baseUrl}3D/rooms/default_room.glb`, res, undefined, rej)),
       new Promise<any>((res, rej) => loader.load(`${baseUrl}3D/models/chair.glb?v=1`, res, undefined, rej)),
@@ -198,7 +411,6 @@ export const LiveStrangerRoom: React.FC<LiveStrangerRoomProps> = ({ roomId, onEx
           tableCenter = new THREE.Box3().setFromObject(tableObj).getCenter(new THREE.Vector3());
         }
 
-        // Place 4 chairs around table
         Object.values(SEAT_TRANSFORMS).forEach((tf) => {
           const ch = chairGltf.scene.clone(true);
           ch.position.set(tableCenter.x + tf.x * 1.08, matTopY, tableCenter.z + tf.z * 1.08);
@@ -206,7 +418,8 @@ export const LiveStrangerRoom: React.FC<LiveStrangerRoomProps> = ({ roomId, onEx
           scene.add(ch);
         });
 
-        baseCamPos.set(tableCenter.x, matTopY + 1.12, tableCenter.z + 1.05);
+        // First-person POV at front seat eye height
+        baseCamPos.set(tableCenter.x, matTopY + 1.06, tableCenter.z + 1.12);
         camera.position.copy(baseCamPos);
 
         sitClips = animGltf.animations || [];
@@ -231,7 +444,6 @@ export const LiveStrangerRoom: React.FC<LiveStrangerRoomProps> = ({ roomId, onEx
         if (!disposed) setIsLoading(false);
       });
 
-    // Connect LiveRoomRTC (audio + face DataChannel)
     const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
     if (AudioCtx) {
       audioCtxRef.current = new AudioCtx();
@@ -248,12 +460,19 @@ export const LiveStrangerRoom: React.FC<LiveStrangerRoomProps> = ({ roomId, onEx
         bottomColor: myDress.bottomColor,
       },
       {
-        onStatus: (s) => setRtcStatus(s),
+        onStatus: (s) => {
+          setRtcStatus(s);
+          // Attach self mic stream to PiP lip-sync once connected
+          const localStream = rtcRef.current?.getLocalStream();
+          if (localStream && !selfLipRef.current) {
+            selfLipRef.current = createAudioLipSync(localStream, audioCtxRef.current || undefined);
+          }
+        },
         onPeersChanged: (_self, nextPeers) => {
           setPeers(nextPeers);
           const activeIds = new Set(nextPeers.map((p) => p.userId));
           avatars.forEach((av, id) => {
-            if (id !== myId && !activeIds.has(id)) {
+            if (!av.isSelf && !activeIds.has(id)) {
               av.lipSampler?.dispose();
               if (av.audioEl) {
                 av.audioEl.srcObject = null;
@@ -267,7 +486,6 @@ export const LiveStrangerRoom: React.FC<LiveStrangerRoomProps> = ({ roomId, onEx
         },
         onPeerStream: (peerId, stream) => {
           const av = avatars.get(peerId);
-          // Play remote audio via hidden <audio> element
           const audioEl = av?.audioEl || document.createElement('audio');
           audioEl.autoplay = true;
           (audioEl as any).playsInline = true;
@@ -283,12 +501,22 @@ export const LiveStrangerRoom: React.FC<LiveStrangerRoomProps> = ({ roomId, onEx
           const av = avatars.get(peerId);
           if (av) av.targetFace = faceState;
         },
+        onChatMessage: (_fromUserId, senderName, text) => {
+          pushChatBubble(senderName, false, text);
+        },
+        onEmote: (fromUserId, emoteId) => {
+          const av = avatars.get(fromUserId);
+          if (av) {
+            av.emoteKey = emoteId;
+            av.emoteUntil = performance.now() + 2600;
+          }
+        },
       }
     );
     rtcRef.current = rtc;
     rtc.connect();
 
-    // Pointer look drag
+    // Drag to look around in either mode
     let dragging = false;
     let prev = { x: 0, y: 0 };
     const onDown = (e: PointerEvent) => {
@@ -297,9 +525,8 @@ export const LiveStrangerRoom: React.FC<LiveStrangerRoomProps> = ({ roomId, onEx
     };
     const onMove = (e: PointerEvent) => {
       if (!dragging) return;
-      camYaw = Math.max(-0.85, Math.min(0.85, camYaw - (e.clientX - prev.x) * 0.004));
-      camPitch = Math.max(-0.45, Math.min(0.35, camPitch - (e.clientY - prev.y) * 0.004));
-      camera.rotation.set(camPitch, camYaw, 0, 'YXZ');
+      dragYaw = Math.max(-0.95, Math.min(0.95, dragYaw - (e.clientX - prev.x) * 0.004));
+      dragPitch = Math.max(-0.45, Math.min(0.35, dragPitch - (e.clientY - prev.y) * 0.004));
       prev = { x: e.clientX, y: e.clientY };
     };
     const onUp = () => {
@@ -326,71 +553,21 @@ export const LiveStrangerRoom: React.FC<LiveStrangerRoomProps> = ({ roomId, onEx
       raf = requestAnimationFrame(animate);
       const dt = Math.min(clock.getDelta(), 0.05);
 
-      avatars.forEach((av) => {
-        av.mixer.update(dt);
+      // In Live Mode, head rotation moves your first-person POV camera like real eyes looking around
+      const targetYaw =
+        roomModeRef.current === 'live' ? dragYaw + selfFaceRef.current.yaw * 0.9 : dragYaw;
+      const targetPitch =
+        roomModeRef.current === 'live' ? dragPitch - selfFaceRef.current.pitch * 0.65 : dragPitch;
+      povYaw = lerp(povYaw, Math.max(-1.2, Math.min(1.2, targetYaw)), 0.22);
+      povPitch = lerp(povPitch, Math.max(-0.55, Math.min(0.45, targetPitch)), 0.22);
+      camera.rotation.set(povPitch, povYaw, 0, 'YXZ');
 
-        // Smooth remote face state if present
-        if (av.targetFace) {
-          const t = av.targetFace;
-          const s = av.smoothFace;
-          s.pitch = lerp(s.pitch, t.pitch, 0.25);
-          s.yaw = lerp(s.yaw, t.yaw, 0.25);
-          s.roll = lerp(s.roll, t.roll, 0.25);
-          s.eyePitch = lerp(s.eyePitch, t.eyePitch, 0.3);
-          s.eyeYaw = lerp(s.eyeYaw, t.eyeYaw, 0.3);
-          for (const k of Object.keys(t.morphs)) {
-            s.morphs[k] = lerp(s.morphs[k] ?? 0, t.morphs[k], 0.3);
-          }
-        }
-
-        // Local audio lip-sync weights
-        const lip = av.lipSampler ? av.lipSampler.sample() : null;
-
-        // Apply face morphs + lip-sync
-        av.faceMeshes.forEach((mesh) => {
-          const dict = mesh.morphTargetDictionary;
-          const inf = mesh.morphTargetInfluences;
-          if (!dict || !inf) return;
-          if (av.targetFace) {
-            Object.keys(dict).forEach((k) => {
-              if (!k.startsWith('Fcl_MTH_') || k === 'Fcl_MTH_Fun' || k === 'Fcl_MTH_Sorrow') {
-                inf[dict[k]] = av.smoothFace.morphs[k] ?? 0;
-              }
-            });
-          }
-          if (lip) {
-            if (dict.Fcl_MTH_A !== undefined) inf[dict.Fcl_MTH_A] = lip.a;
-            if (dict.Fcl_MTH_I !== undefined) inf[dict.Fcl_MTH_I] = lip.i;
-            if (dict.Fcl_MTH_U !== undefined) inf[dict.Fcl_MTH_U] = lip.u;
-            if (dict.Fcl_MTH_E !== undefined) inf[dict.Fcl_MTH_E] = lip.e;
-            if (dict.Fcl_MTH_O !== undefined) inf[dict.Fcl_MTH_O] = lip.o;
-          }
-        });
-
-        // Apply head/neck/eye bones if face data active
-        if (av.targetFace) {
-          const s = av.smoothFace;
-          const headBone = av.root.getObjectByName('J_Bip_C_Head');
-          if (headBone) {
-            headBone.quaternion.multiply(
-              new THREE.Quaternion().setFromEuler(new THREE.Euler(s.pitch * 0.7, s.yaw * 0.7, s.roll * 0.7, 'YXZ'))
-            );
-          }
-          const neckBone = av.root.getObjectByName('J_Bip_C_Neck');
-          if (neckBone) {
-            neckBone.quaternion.multiply(
-              new THREE.Quaternion().setFromEuler(new THREE.Euler(s.pitch * 0.3, s.yaw * 0.3, s.roll * 0.3, 'YXZ'))
-            );
-          }
-          const qEye = new THREE.Quaternion().setFromEuler(new THREE.Euler(s.eyePitch, s.eyeYaw, 0, 'YXZ'));
-          const lEye = av.root.getObjectByName('J_Adj_L_FaceEye');
-          if (lEye) lEye.quaternion.copy(qEye);
-          const rEye = av.root.getObjectByName('J_Adj_R_FaceEye');
-          if (rEye) rEye.quaternion.copy(qEye);
-        }
-      });
+      avatars.forEach((av) => applyAvatarFrame(av, dt));
 
       renderer.render(scene, camera);
+      if (pipRenderer && roomModeRef.current === 'live') {
+        pipRenderer.render(pipScene, pipCam);
+      }
     };
     animate();
 
@@ -398,6 +575,7 @@ export const LiveStrangerRoom: React.FC<LiveStrangerRoomProps> = ({ roomId, onEx
       disposed = true;
       cancelAnimationFrame(raf);
       liveStopRef.current?.();
+      selfLipRef.current?.dispose();
       rtc.dispose();
       avatars.forEach((av) => {
         av.lipSampler?.dispose();
@@ -414,6 +592,7 @@ export const LiveStrangerRoom: React.FC<LiveStrangerRoomProps> = ({ roomId, onEx
       window.removeEventListener('pointerup', onUp);
       window.removeEventListener('resize', onResize);
       if (dom.parentNode === container) container.removeChild(dom);
+      pipRenderer?.dispose();
       renderer.dispose();
     };
   }, [roomId]);
@@ -421,34 +600,27 @@ export const LiveStrangerRoom: React.FC<LiveStrangerRoomProps> = ({ roomId, onEx
   const handleToggleMic = () => {
     const next = !micMuted;
     setMicMuted(next);
-    rtcRef.current?.setMicMuted(next);
+    if (roomMode === 'live') {
+      rtcRef.current?.setMicMuted(next);
+    }
   };
 
-  const handleToggleCam = async () => {
-    if (camOn) {
-      liveStopRef.current?.();
-      liveStopRef.current = null;
-      setCamOn(false);
-      return;
+  const handleSendChat = (e?: React.FormEvent) => {
+    e?.preventDefault();
+    const clean = chatText.trim();
+    if (!clean) return;
+    rtcRef.current?.sendChatMessage(clean);
+    pushChatBubble(user?.name || 'You', true, clean);
+    setChatText('');
+  };
+
+  const handleSendEmote = (emoteId: string) => {
+    rtcRef.current?.sendEmote(emoteId);
+    const selfAv = avatarsRef.current.get(myIdRef.current);
+    if (selfAv) {
+      selfAv.emoteKey = emoteId;
+      selfAv.emoteUntil = performance.now() + 2600;
     }
-    if (camLoading || !liveVideoRef.current) return;
-    setCamLoading(true);
-    let hadErr = false;
-    const stop = await startLiveFaceTracker(
-      liveVideoRef.current,
-      (state) => {
-        rtcRef.current?.sendFaceState(state);
-      },
-      (err) => {
-        hadErr = true;
-        setCamLoading(false);
-        setCamOn(false);
-        showToast(err);
-      }
-    );
-    liveStopRef.current = stop;
-    setCamLoading(false);
-    if (!hadErr) setCamOn(true);
   };
 
   const stranger = peers[0];
@@ -469,53 +641,125 @@ export const LiveStrangerRoom: React.FC<LiveStrangerRoomProps> = ({ roomId, onEx
 
         <div className="px-3.5 py-1.5 rounded-full bg-[#120A22]/85 backdrop-blur-xl border border-white/20 shadow-lg flex items-center gap-2 pointer-events-auto">
           <Radio className={`w-3.5 h-3.5 ${rtcStatus === 'Live' ? 'text-emerald-400 animate-pulse' : 'text-amber-400'}`} />
-          <span className="text-xs font-extrabold text-white">
-            {stranger ? `${stranger.name} • ${rtcStatus}` : `Waiting for stranger... (${rtcStatus})`}
+          <span className="text-xs font-extrabold text-white truncate max-w-[165px]">
+            {stranger ? `${stranger.name} • ${rtcStatus}` : `Waiting... (${rtcStatus})`}
           </span>
         </div>
 
-        <div className="w-16" />
+        {/* Mode Switcher: Live Mode vs Control Mode */}
+        <div className="flex items-center p-1 rounded-full bg-[#120A22]/90 border border-white/20 shadow-lg pointer-events-auto">
+          <button
+            onClick={() => setRoomMode('live')}
+            className={`px-2.5 py-1 rounded-full text-[10.5px] font-extrabold flex items-center gap-1 transition-all ${
+              roomMode === 'live'
+                ? 'bg-gradient-to-r from-[#FF4D6D] to-[#FF9F43] text-white shadow'
+                : 'text-purple-200/75 hover:text-white'
+            }`}
+          >
+            <Video className="w-3 h-3" />
+            <span>Live</span>
+          </button>
+          <button
+            onClick={() => setRoomMode('control')}
+            className={`px-2.5 py-1 rounded-full text-[10.5px] font-extrabold flex items-center gap-1 transition-all ${
+              roomMode === 'control'
+                ? 'bg-gradient-to-r from-[#38E1FF] to-[#9D50FF] text-white shadow'
+                : 'text-purple-200/75 hover:text-white'
+            }`}
+          >
+            <Gamepad2 className="w-3 h-3" />
+            <span>Control</span>
+          </button>
+        </div>
       </div>
 
-      {/* Live Camera PiP */}
-      <video
-        ref={liveVideoRef}
-        muted
-        playsInline
+      {/* Hidden webcam video for MediaPipe FaceLandmarker */}
+      <video ref={liveVideoRef} muted playsInline className="hidden" />
+
+      {/* Live Mode: 3D Self-Character PiP Preview (instead of raw webcam) */}
+      <div
         className={
-          camOn
-            ? 'fixed top-16 right-3 z-20 w-20 h-16 rounded-2xl object-cover -scale-x-100 border-2 border-rose-400/80 shadow-xl pointer-events-none'
+          roomMode === 'live'
+            ? 'fixed top-16 right-3 z-20 rounded-2xl overflow-hidden border-2 border-rose-400/80 shadow-2xl bg-[#1a0b2e] pointer-events-none'
             : 'hidden'
         }
-      />
-
-      {/* Bottom Live Talk Controls */}
-      <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-20 flex items-center gap-3">
-        <button
-          onClick={handleToggleMic}
-          className={`px-4 py-2.5 rounded-full text-xs font-extrabold border shadow-xl flex items-center gap-2 transition-all active:scale-95 ${
-            micMuted
-              ? 'bg-rose-600/90 text-white border-rose-300/50'
-              : 'bg-emerald-500/90 text-white border-emerald-200/50'
-          }`}
-        >
-          {micMuted ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
-          <span>{micMuted ? 'Mic Muted' : 'Mic Live'}</span>
-        </button>
-
-        <button
-          onClick={handleToggleCam}
-          disabled={camLoading}
-          className={`px-4 py-2.5 rounded-full text-xs font-extrabold border shadow-xl flex items-center gap-2 transition-all active:scale-95 ${
-            camOn
-              ? 'bg-gradient-to-r from-[#FF4D6D] to-[#FF9F43] text-white border-white/60'
-              : 'bg-[#1D1234]/90 text-purple-100 border-white/25 hover:bg-[#2A1A4A]'
-          }`}
-        >
-          {camOn ? <Video className="w-4 h-4" /> : <VideoOff className="w-4 h-4" />}
-          <span>{camLoading ? 'Starting...' : camOn ? 'Face Live (On)' : 'Face Cam Off'}</span>
-        </button>
+      >
+        <canvas ref={pipCanvasRef} width={112} height={132} className="w-[96px] h-[112px] block" />
+        <div className="absolute bottom-1 inset-x-1 text-center">
+          <span className="px-1.5 py-0.5 rounded-full bg-black/55 text-[9px] font-extrabold text-white">
+            {camActive ? 'You • Live' : 'You'}
+          </span>
+        </div>
       </div>
+
+      {/* Ephemeral Chat Bubbles */}
+      {chatBubbles.length > 0 && (
+        <div className="fixed bottom-24 inset-x-4 z-20 flex flex-col items-center gap-1.5 pointer-events-none">
+          {chatBubbles.map((b) => (
+            <div
+              key={b.id}
+              className={`max-w-xs px-3.5 py-2 rounded-2xl text-xs font-semibold shadow-xl backdrop-blur-md border ${
+                b.isSelf
+                  ? 'bg-indigo-600/85 border-indigo-300/40 text-white self-end'
+                  : 'bg-[#120A22]/90 border-white/20 text-purple-50 self-start'
+              }`}
+            >
+              <span className="font-extrabold text-cyan-300 mr-1.5">{b.senderName}:</span>
+              <span>{b.text}</span>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Bottom Controls: Live Mode vs Control Mode */}
+      {roomMode === 'live' ? (
+        <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-20 flex items-center gap-3">
+          <button
+            onClick={handleToggleMic}
+            className={`px-5 py-2.5 rounded-full text-xs font-extrabold border shadow-xl flex items-center gap-2 transition-all active:scale-95 ${
+              micMuted
+                ? 'bg-rose-600/90 text-white border-rose-300/50'
+                : 'bg-emerald-500/90 text-white border-emerald-200/50'
+            }`}
+          >
+            {micMuted ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
+            <span>{micMuted ? 'Mic Muted' : 'Mic Live'}</span>
+          </button>
+        </div>
+      ) : (
+        <div className="fixed bottom-4 inset-x-3 max-w-md mx-auto z-20 flex flex-col gap-2">
+          <div className="flex items-center justify-center gap-1.5">
+            {CONTROL_EMOTES.map((em) => (
+              <button
+                key={em.id}
+                onClick={() => handleSendEmote(em.id)}
+                className="px-3 py-1.5 rounded-full bg-[#1D1234]/90 hover:bg-[#2A1A4A] text-white text-[11px] font-bold border border-white/20 shadow-lg flex items-center gap-1 active:scale-95 transition-all"
+              >
+                <span>{em.emoji}</span>
+                <span>{em.label}</span>
+              </button>
+            ))}
+          </div>
+
+          <form onSubmit={handleSendChat} className="flex items-center gap-2">
+            <input
+              type="text"
+              value={chatText}
+              onChange={(e) => setChatText(e.target.value)}
+              placeholder="Type a message (no mic)..."
+              maxLength={300}
+              className="flex-1 px-4 py-2.5 rounded-full bg-[#120A22]/90 border border-white/25 text-white placeholder-purple-200/50 text-xs font-semibold focus:outline-none focus:border-cyan-400"
+            />
+            <button
+              type="submit"
+              className="w-10 h-10 rounded-full bg-gradient-to-r from-[#38E1FF] to-[#9D50FF] text-white flex items-center justify-center shadow-lg active:scale-95 transition-all"
+              title="Send"
+            >
+              <Send className="w-4 h-4" />
+            </button>
+          </form>
+        </div>
+      )}
 
       {isLoading && (
         <div className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-2.5 bg-[#130824]/95">

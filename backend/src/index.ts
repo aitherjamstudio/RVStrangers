@@ -2823,6 +2823,33 @@ export class RoomDO {
             break;
           }
         }
+        return;
+      }
+
+      // Relay ephemeral Control Mode chat messages & preset emotes to other peers
+      if (data?.type === 'chat_message' && typeof data.text === 'string') {
+        const text = data.text.trim().slice(0, 300);
+        if (!text) return;
+        const relay = JSON.stringify({
+          type: 'chat_message',
+          fromUserId: sender.userId,
+          name: sender.name,
+          text,
+        });
+        for (const peerWs of this.ctx.getWebSockets()) {
+          if (peerWs === ws || peerWs.readyState !== WebSocket.OPEN) continue;
+          peerWs.send(relay);
+        }
+      } else if (data?.type === 'emote' && typeof data.emoteId === 'string') {
+        const relay = JSON.stringify({
+          type: 'emote',
+          fromUserId: sender.userId,
+          emoteId: data.emoteId.slice(0, 32),
+        });
+        for (const peerWs of this.ctx.getWebSockets()) {
+          if (peerWs === ws || peerWs.readyState !== WebSocket.OPEN) continue;
+          peerWs.send(relay);
+        }
       }
     } catch {}
   }
